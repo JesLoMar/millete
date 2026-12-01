@@ -29,7 +29,7 @@
   "changeGoal": "Cambiar objetivo",
   "goalShort": "Meta",
   "changeGoalTitle": "Cambiar objetivo mensual",
-  "changeGoalDesc": "Define un nuevo objetivo mensual y modo de reparto para la meta grupal",
+  "changeGoalDesc": "Define un nuevo objetivo mensual para la meta grupal",
   "goalProgress": "Progreso del Objetivo",
   "goalProgressDesc": "Seguimiento mensual de los aportes de la meta grupal",
   "collected": "Recaudado",

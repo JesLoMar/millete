@@ -224,17 +224,12 @@ export const GroupGoalsPage = () => {
     }))
   }
 
-  const handleUpdateGoal = async (
-    monthlyTarget: number,
-    distributionMode: string
-  ) => {
+  const handleUpdateGoal = async (monthlyTarget: number) => {
     if (!selectedGoalId) return
 
     await mutations.updateGoal.mutateAsync({
       goalId: selectedGoalId,
       monthlyTarget,
-      distributionMode:
-        distributionMode as DistributionMode,
     })
 
     setDialogs((prev) => ({
@@ -534,10 +529,6 @@ export const GroupGoalsPage = () => {
         }
         currentMonthlyTarget={
           selectedGoal?.monthlyTarget || 0
-        }
-        currentDistributionMode={
-          selectedGoal?.distributionMode ||
-          'EQUITATIVE'
         }
         onSave={handleUpdateGoal}
         isSaving={

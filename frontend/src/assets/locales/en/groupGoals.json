@@ -29,7 +29,7 @@
   "changeGoal": "Change Goal",
   "goalShort": "Goal",
   "changeGoalTitle": "Change Monthly Goal",
-  "changeGoalDesc": "Define a new monthly target and distribution mode for the group goal",
+  "changeGoalDesc": "Set a new monthly target for the group goal",
   "goalProgress": "Goal Progress",
   "goalProgressDesc": "Monthly tracking of group goal contributions",
   "collected": "Collected",

@@ -29,7 +29,7 @@
   "changeGoal": "目標を変更する",
   "goalShort": "目標",
   "changeGoalTitle": "月間目標を変更する",
-  "changeGoalDesc": "グループ目標の新しい月間目標と配分モードを定義する",
+  "changeGoalDesc": "グループ目標の新しい月間目標額を設定します",
   "goalProgress": "目標の進捗",
   "goalProgressDesc": "グループ目標の貢献の月次追跡",
   "collected": "収集済み",

@@ -29,7 +29,7 @@
   "changeGoal": "Changer l'objectif",
   "goalShort": "Objectif",
   "changeGoalTitle": "Changer l'objectif mensuel",
-  "changeGoalDesc": "Définissez un nouvel objectif mensuel et un mode de répartition pour l'objectif de groupe",
+  "changeGoalDesc": "Définissez un nouveau montant mensuel pour l'objectif de groupe",
   "goalProgress": "Progrès de l'objectif",
   "goalProgressDesc": "Suivi mensuel des contributions de l'objectif de groupe",
   "collected": "Collecté",
