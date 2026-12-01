@@ -1,4 +1,4 @@
-import { useCallback, useReducer, useState } from 'react'
+import { Suspense, useCallback, useEffect, useReducer, useState } from 'react'
 import * as m from 'framer-motion/m';
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -93,11 +93,15 @@ const metricCards = [
 ] as const
 
 export const DashboardPage = () => {
-  const { t } = useTranslation('dashboard')
+  const { t, i18n } = useTranslation('dashboard')
   const [period, setPeriod] = useState<PeriodFilter>('month')
   const [view, setView] = useState<'history' | 'categories'>('history')
   const [ui, dispatch] = useReducer(uiReducer, initialUIState)
   const queryClient = useQueryClient()
+
+  useEffect(() => {
+    void i18n.loadNamespaces(['transactions', 'categories'])
+  }, [i18n])
 
   const handlePeriodChange = useCallback(
     (newPeriod: PeriodFilter) => {
@@ -379,29 +383,31 @@ export const DashboardPage = () => {
         />
       )}
 
-      {ui.isAddOpen && (
-        <NewTransactionDialog
-          open={true}
-          onOpenChange={(open) =>
-            dispatch({
-              type: open ? 'OPEN_MODAL' : 'CLOSE_MODAL',
-              modal: 'add',
-            })
-          }
-        />
-      )}
+      <Suspense fallback={null}>
+        {ui.isAddOpen && (
+          <NewTransactionDialog
+            open={true}
+            onOpenChange={(open) =>
+              dispatch({
+                type: open ? 'OPEN_MODAL' : 'CLOSE_MODAL',
+                modal: 'add',
+              })
+            }
+          />
+        )}
 
-      {ui.isAddCategoryOpen && (
-        <AddCategoryDialog
-          open={true}
-          onOpenChange={(open) =>
-            dispatch({
-              type: open ? 'OPEN_MODAL' : 'CLOSE_MODAL',
-              modal: 'addCategory',
-            })
-          }
-        />
-      )}
+        {ui.isAddCategoryOpen && (
+          <AddCategoryDialog
+            open={true}
+            onOpenChange={(open) =>
+              dispatch({
+                type: open ? 'OPEN_MODAL' : 'CLOSE_MODAL',
+                modal: 'addCategory',
+              })
+            }
+          />
+        )}
+      </Suspense>
     </div>
   )
 }

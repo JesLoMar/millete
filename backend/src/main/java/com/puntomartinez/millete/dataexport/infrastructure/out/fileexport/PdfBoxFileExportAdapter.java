@@ -94,21 +94,12 @@ public class PdfBoxFileExportAdapter implements FilePdfExportPort {
                 PDDocument document = new PDDocument();
                 ByteArrayOutputStream output = new ByteArrayOutputStream()
         ) {
-            PDPage page = new PDPage(PAGE_SIZE);
-            document.addPage(page);
-
-            try (
-                    PDPageContentStream content =
-                            new PDPageContentStream(document, page)
-            ) {
-                drawBackground(content);
-                drawHeader(content, data);
+            try (PdfPageContext context = new PdfPageContext(document)) {
+                context.startNewPage();
+                drawHeader(context.content(), data);
 
                 float summaryBottomY =
-                        drawSummary(content, data.summary());
-
-                PdfPageContext context =
-                        new PdfPageContext(document, content);
+                        drawSummary(context.content(), data.summary());
 
                 float y =
                         summaryBottomY - SPACE_AFTER_SUMMARY;
@@ -955,16 +946,12 @@ public class PdfBoxFileExportAdapter implements FilePdfExportPort {
         ) + "...";
     }
 
-    private static final class PdfPageContext {
+    private static final class PdfPageContext implements AutoCloseable {
         private final PDDocument document;
         private PDPageContentStream content;
 
-        private PdfPageContext(
-                PDDocument document,
-                PDPageContentStream content
-        ) {
+        private PdfPageContext(PDDocument document) {
             this.document = document;
-            this.content = content;
         }
 
         private PDPageContentStream content() {
@@ -972,7 +959,7 @@ public class PdfBoxFileExportAdapter implements FilePdfExportPort {
         }
 
         private void startNewPage() throws IOException {
-            content.close();
+            close();
             PDPage page = new PDPage(PAGE_SIZE);
             document.addPage(page);
             content = new PDPageContentStream(
@@ -980,6 +967,15 @@ public class PdfBoxFileExportAdapter implements FilePdfExportPort {
                     page
             );
             drawBackground(content);
+        }
+
+        @Override
+        public void close() throws IOException {
+            if (content != null) {
+                PDPageContentStream stream = content;
+                content = null;
+                stream.close();
+            }
         }
     }
 }
