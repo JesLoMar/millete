@@ -11,7 +11,6 @@ import {
 } from "@/shared/config/navigation"
 import { notify } from "@/shared/utils/notifications/notify"
 import { prefetchRoute } from "@/shared/config/routeLoaders"
-import { FloatingSidebar } from "@/shared/components/FloatingSidebar"
 
 interface SidebarProps {
   className?: string
@@ -74,7 +73,6 @@ export function Sidebar({ className, showDisabled = true }: SidebarProps) {
     }
     return location.pathname.startsWith(item.path)
   }
-  const desktopItems = [...mainItems, ...bottomItems]
 
   const sidebarContent = (
     <>
@@ -165,7 +163,6 @@ export function Sidebar({ className, showDisabled = true }: SidebarProps) {
 
   return (
     <>
-      <FloatingSidebar items={desktopItems} current={desktopItems.find(isActive)} className={className} />
       {isMobileOpen && (
         <div
           className="fixed inset-0 z-40 bg-background/50 backdrop-blur-sm md:hidden"

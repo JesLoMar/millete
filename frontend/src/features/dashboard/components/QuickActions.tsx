@@ -2,6 +2,7 @@ import { FileDown, FileUp, FolderPlus, Loader2, PlusCircle, Sparkles } from 'luc
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
+import { cn } from '@/lib/utils'
 import { Button } from '@/shared/components/core/button'
 import { AssistantDialog } from '@/features/assistant/components/AssistantDialog'
 import { assistantService } from '@/features/assistant/services/assistant.service'
@@ -101,10 +102,15 @@ export function QuickActions({
   const actions = allActions.filter(
     (action) => action.onClick !== undefined
   )
+  const showAssistant = isSuccess && assistantAvailable
+  const useTwoColumns = actions.length + (showAssistant ? 1 : 0) === 4
 
   return (
     <fieldset
-      className="mx-auto my-0 flex w-full max-w-80 min-w-0 flex-wrap justify-center gap-3 border-0 p-0"
+      className={cn(
+        'mx-auto my-0 flex w-full max-w-80 min-w-0 flex-wrap justify-center gap-3 border-0 p-0',
+        useTwoColumns && 'lg:grid lg:grid-cols-2',
+      )}
       aria-label={String(
         t('dashboard:quickActions.groupLabel')
       )}
@@ -121,7 +127,7 @@ export function QuickActions({
           <ActionContent icon={action.icon} label={t(action.labelKey)} loading={action.isLoading} />
         </Button>
       ))}
-      {isSuccess && assistantAvailable && (
+      {showAssistant && (
         <AssistantDialog
           trigger={
             <Button

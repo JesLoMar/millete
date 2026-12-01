@@ -16,6 +16,7 @@ import { notify } from "@/shared/utils/notifications/notify"
 import { cn } from "@/lib/utils"
 import { LanguageSelector } from "./LanguageSelector"
 import { ThemeSelector } from "./ThemeSelector"
+import { DesktopNavigation } from "./DesktopNavigation"
 import { NotificationBell } from "@/features/notifications/components/NotificationBell"
 
 interface TopNavProps {
@@ -42,9 +43,9 @@ export function TopNav({ className, desktopCenter }: TopNavProps) {
     window.dispatchEvent(new CustomEvent('sidebar:open'))
   }, [])
 
-  return (
+  const header = (
     <header className={cn(
-      "h-16 bg-transparent px-4 sm:px-6 flex items-center justify-between fixed top-0 left-0 w-full z-30",
+      "h-16 bg-transparent px-4 sm:px-6 flex items-center justify-between fixed top-0 left-0 w-full z-30 md:bg-background",
       desktopCenter && "lg:grid lg:grid-cols-[minmax(16.5rem,1fr)_minmax(0,auto)_minmax(16.5rem,1fr)] lg:gap-4",
       className
     )}>
@@ -117,6 +118,14 @@ export function TopNav({ className, desktopCenter }: TopNavProps) {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      <DesktopNavigation />
     </header>
+  )
+
+  return (
+    <>
+      {header}
+      <div aria-hidden="true" className="hidden h-12 shrink-0 md:block" />
+    </>
   )
 }
