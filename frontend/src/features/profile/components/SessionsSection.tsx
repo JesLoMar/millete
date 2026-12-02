@@ -58,9 +58,7 @@ export function SessionsSection() {
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="flex min-w-0 flex-col">
                         <span className="text-sm font-medium">
-                          {session.channel === 'WEB'
-                            ? t('sessions.web')
-                            : t('sessions.telegram')}
+                          {t('sessions.web')}
                         </span>
 
                         <span className="text-xs text-muted-foreground">

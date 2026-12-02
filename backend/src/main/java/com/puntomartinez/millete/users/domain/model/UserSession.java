@@ -10,13 +10,9 @@ import java.util.UUID;
 @Setter
 public class UserSession {
 
-    public static final String CHANNEL_WEB = "WEB";
-
     private UUID id;
     private UUID userId;
-    private String channel;
     private Instant createdAt;
-    private Instant modifiedAt;
     private boolean active;
 
     public UserSession() {

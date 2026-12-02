@@ -365,7 +365,6 @@ public class ProfileService implements ManageProfileUseCase {
         }
 
         session.setActive(false);
-        session.setModifiedAt(timeProvider.now());
 
         userSessionRepository.save(session);
     }

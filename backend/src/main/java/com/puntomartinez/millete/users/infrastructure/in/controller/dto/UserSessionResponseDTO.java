@@ -5,7 +5,6 @@ import java.util.UUID;
 
 public record UserSessionResponseDTO(
         UUID id,
-        String channel,
         boolean active,
         Instant createdAt
 ) {}

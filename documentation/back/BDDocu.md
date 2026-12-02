@@ -11,8 +11,9 @@ Flyway mantiene el esquema relacional; Hibernate usa validación del esquema y n
 | [`V3__v0.1.3.sql`](../../backend/src/main/resources/db/migration/V3__v0.1.3.sql) | Cambios de sesiones |
 | [`V4__remove_telegram_integration.sql`](../../backend/src/main/resources/db/migration/V4__remove_telegram_integration.sql) | Retira estructuras de Telegram |
 | [`V5__v0.2.0.sql`](../../backend/src/main/resources/db/migration/V5__v0.2.0.sql) | Ajustes generales y nuevo ledger de inversiones |
+| [`V7__simplify_web_sessions.sql`](../../backend/src/main/resources/db/migration/V7__simplify_web_sessions.sql) | Conserva ID, usuario, fecha de creación y estado activo en `user_sessions` |
 
-El historial real contiene V1–V5. V5 retira el modelo antiguo de inversiones y crea activos compartidos y personales, actividades, snapshots de holdings, lotes y consumos FIFO, posiciones derivadas, precios, FX, tracking e idempotencia. También introduce `failure_count` para transacciones planificadas y tipos de transferencia para enlazar transacciones financieras con actividades de inversión.
+V5 retira el modelo antiguo de inversiones y crea activos compartidos y personales, actividades, snapshots de holdings, lotes y consumos FIFO, posiciones derivadas, precios, FX, tracking e idempotencia. También introduce `failure_count` para transacciones planificadas y tipos de transferencia para enlazar transacciones financieras con actividades de inversión.
 
 ## Tablas y relaciones vigentes
 

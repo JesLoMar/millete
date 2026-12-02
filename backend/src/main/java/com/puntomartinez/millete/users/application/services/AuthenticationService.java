@@ -39,10 +39,7 @@ public class AuthenticationService implements AuthenticateUserUseCase {
 
         User user = loginUserUseCase.login(loginCommand);
 
-        UserSession session = manageUserSessionUseCase.createSession(
-                user.getId(),
-                UserSession.CHANNEL_WEB
-        );
+        UserSession session = manageUserSessionUseCase.createSession(user.getId());
 
         String jwt = tokenProvider.generateToken(user, session.getId());
 

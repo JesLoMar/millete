@@ -74,7 +74,6 @@
     "successAll": "Alle anderen Sitzungen wurden geschlossen",
     "error": "Fehler bei der Sitzungsverwaltung",
     "web": "Web",
-    "telegram": "Telegram",
     "empty": "Keine aktiven Sitzungen."
   },
   "deleteAccount": {

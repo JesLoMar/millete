@@ -12,7 +12,6 @@ export interface ProfileResponse {
   readonly email: string | null;
   readonly active: boolean;
   readonly anonymized: boolean;
-  readonly telegramChatId: number | null;
 }
 
 export interface UpdateProfileRequest {
@@ -41,7 +40,6 @@ export interface UserPreferences {
 
 export interface SessionResponse {
   readonly id: string;
-  readonly channel: 'WEB' | 'TELEGRAM';
   readonly active: boolean;
   readonly createdAt: string;
 }

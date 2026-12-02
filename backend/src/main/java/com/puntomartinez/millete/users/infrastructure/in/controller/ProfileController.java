@@ -129,7 +129,6 @@ public class ProfileController {
                 profileUseCase.getActiveSessions(jwtUser.getId()).stream()
                         .map(s -> new UserSessionResponseDTO(
                                 s.getId(),
-                                s.getChannel(),
                                 s.isActive(),
                                 s.getCreatedAt()
                         ))
