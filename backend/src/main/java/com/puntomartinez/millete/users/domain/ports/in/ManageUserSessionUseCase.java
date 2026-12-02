@@ -6,7 +6,7 @@ import java.util.UUID;
 
 public interface ManageUserSessionUseCase {
 
-    UserSession createSession(UUID userId, String channel);
+    UserSession createSession(UUID userId);
 
     void markSessionAsInactive(UUID sessionId);
 }

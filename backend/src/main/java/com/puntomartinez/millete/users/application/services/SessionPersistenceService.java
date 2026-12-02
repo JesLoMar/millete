@@ -22,14 +22,12 @@ public class SessionPersistenceService implements ManageUserSessionUseCase {
     }
 
     @Override
-    public UserSession createSession(UUID userId, String channel) {
+    public UserSession createSession(UUID userId) {
         UserSession session = new UserSession();
         session.setId(UUID.randomUUID());
         session.setUserId(userId);
-        session.setChannel(channel);
         session.setActive(true);
         session.setCreatedAt(timeProvider.now());
-        session.setModifiedAt(timeProvider.now());
         return userSessionRepository.save(session);
     }
 
@@ -37,7 +35,6 @@ public class SessionPersistenceService implements ManageUserSessionUseCase {
     public void markSessionAsInactive(UUID sessionId) {
         userSessionRepository.findById(sessionId).ifPresent(session -> {
             session.setActive(false);
-            session.setModifiedAt(timeProvider.now());
             userSessionRepository.save(session);
         });
     }

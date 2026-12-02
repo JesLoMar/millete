@@ -88,9 +88,7 @@ ALTER TABLE notifications
 
 ALTER TABLE user_sessions
     ALTER COLUMN created_at TYPE TIMESTAMPTZ
-        USING created_at AT TIME ZONE 'Europe/Madrid',
-    ALTER COLUMN modified_at TYPE TIMESTAMPTZ
-        USING modified_at AT TIME ZONE 'Europe/Madrid';
+        USING created_at AT TIME ZONE 'Europe/Madrid';
 
 
 ALTER TABLE user_preferences
@@ -725,19 +723,11 @@ CREATE TABLE asset_prices (
 
     shared_asset_id UUID NOT NULL,
 
+    price_date DATE NOT NULL,
     price_timestamp TIMESTAMPTZ NOT NULL,
 
-    open DECIMAL(28,12),
-
-    high DECIMAL(28,12),
-
-    low DECIMAL(28,12),
-
-    close DECIMAL(28,12),
-
-    adjusted_close DECIMAL(28,12),
-
-    volume DECIMAL(32,12),
+    close DECIMAL(28,12) NOT NULL CHECK (close >= 0),
+    price_quality INTEGER NOT NULL CHECK (price_quality BETWEEN 1 AND 3),
 
     currency VARCHAR(3) NOT NULL
         CHECK (currency ~ '^[A-Z]{3}$'),
@@ -751,32 +741,10 @@ CREATE TABLE asset_prices (
         REFERENCES shared_assets(id)
         ON DELETE RESTRICT,
 
-    CONSTRAINT chk_asset_price_open
-        CHECK (open IS NULL OR open >= 0),
-
-    CONSTRAINT chk_asset_price_high
-        CHECK (high IS NULL OR high >= 0),
-
-    CONSTRAINT chk_asset_price_low
-        CHECK (low IS NULL OR low >= 0),
-
-    CONSTRAINT chk_asset_price_close
-        CHECK (close IS NULL OR close >= 0),
-
-    CONSTRAINT chk_asset_price_adjusted_close
-        CHECK (
-            adjusted_close IS NULL
-            OR adjusted_close >= 0
-        ),
-
-    CONSTRAINT chk_asset_price_volume
-        CHECK (volume IS NULL OR volume >= 0),
-
-    CONSTRAINT uq_asset_price_asset_timestamp_source
+    CONSTRAINT uq_asset_price_asset_date
         UNIQUE (
             shared_asset_id,
-            price_timestamp,
-            source
+            price_date
         )
 );
 
@@ -1380,13 +1348,23 @@ COMMENT ON TABLE positions IS
     'Proyección derivada de la cartera para consultas eficientes.';
 
 COMMENT ON TABLE asset_prices IS
-    'Precios históricos de Shared Assets.';
+    'Un precio por sesión y Shared Asset; el cierre real prevalece sobre las alternativas.';
 
 COMMENT ON TABLE user_asset_prices IS
     'Precios históricos introducidos para User Assets.';
 
 COMMENT ON TABLE fx_rates IS
     'Tipos de cambio de mercado compartidos, sin ownership por usuario.';
+
+-- Elimina los campos premium sin uso y simplifica las sesiones web.
+ALTER TABLE public.users
+    DROP COLUMN is_premium,
+    DROP COLUMN license,
+    DROP COLUMN premium_tier;
+
+ALTER TABLE public.user_sessions
+    DROP COLUMN channel,
+    DROP COLUMN modified_at;
 
 
 -- =====================================================================

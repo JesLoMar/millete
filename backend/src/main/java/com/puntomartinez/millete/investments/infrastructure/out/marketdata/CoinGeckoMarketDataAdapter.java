@@ -14,6 +14,8 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -160,14 +162,10 @@ final class CoinGeckoMarketDataAdapter
                             PROVIDER
                     );
 
-            Map<Long, BigDecimal> volumes =
-                    valuesByTimestamp(
-                            response.path("total_volumes")
-                    );
-
             Instant fetchedAt =
                     time.now();
 
+            DailyPriceSelection selection = new DailyPriceSelection();
             for (JsonNode point :
                     response.path("prices")) {
 
@@ -198,52 +196,26 @@ final class CoinGeckoMarketDataAdapter
                     continue;
                 }
 
-                result.add(
+                LocalDate date = LocalDate.ofInstant(timestamp, ZoneOffset.UTC);
+                boolean atCutoff = timestamp.equals(date.atStartOfDay().toInstant(ZoneOffset.UTC));
+                selection.add(
                         new AssetPrice(
                                 UUID.randomUUID(),
                                 asset.getId(),
+                                atCutoff ? date.minusDays(1) : date,
                                 timestamp,
-                                null,
-                                null,
-                                null,
                                 close,
-                                null,
-                                volumes.get(timestampMillis),
+                                atCutoff ? AssetPrice.Quality.CLOSE : AssetPrice.Quality.INTRADAY,
                                 asset.getCurrency(),
                                 PROVIDER,
                                 fetchedAt
                         )
                 );
             }
+            result.addAll(selection.prices());
         }
 
         return List.copyOf(result);
-    }
-
-    private Map<Long, BigDecimal> valuesByTimestamp(
-            JsonNode points
-    ) {
-        Map<Long, BigDecimal> result =
-                new HashMap<>();
-
-        if (!points.isArray()) {
-            return result;
-        }
-
-        for (JsonNode point : points) {
-            if (point.isArray()
-                    && point.size() >= 2
-                    && point.get(0).isNumber()
-                    && point.get(1).isNumber()) {
-
-                result.put(
-                        point.get(0).longValue(),
-                        point.get(1).decimalValue()
-                );
-            }
-        }
-
-        return result;
     }
 
     private Map<String, String> parseCoinIds(

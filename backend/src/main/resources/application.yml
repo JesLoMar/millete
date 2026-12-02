@@ -42,13 +42,13 @@ app:
 
 jwt:
   secret: U3VwZXJTZWNy5XRfSldUX0tleV9Gb3JfVGVzdGluZ187MDI2X01pbGxldGUK
-  expiration: 43200000
+  expiration: 172800000
   cookie-name: __Host-ms_token
   cookie-secure: ${COOKIE_SECURE:true}
   cookie-http-only: true
   cookie-same-site: Strict
   cookie-path: /
-  cookie-max-age: 43200
+  cookie-max-age: 172800
 
 logging:
   level:

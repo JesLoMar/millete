@@ -24,7 +24,7 @@ public class CookieAuthFactory {
             @Value("${jwt.cookie-http-only:true}") boolean cookieHttpOnly,
             @Value("${jwt.cookie-same-site:Strict}") String cookieSameSite,
             @Value("${jwt.cookie-path:/}") String cookiePath,
-            @Value("${jwt.cookie-max-age:86400}") long cookieMaxAge) {
+            @Value("${jwt.cookie-max-age:172800}") long cookieMaxAge) {
         this.cookieName = cookieName;
         this.cookieSecure = cookieSecure;
         this.cookieHttpOnly = cookieHttpOnly;

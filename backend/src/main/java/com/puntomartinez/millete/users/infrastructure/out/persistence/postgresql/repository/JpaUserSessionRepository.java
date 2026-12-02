@@ -11,8 +11,6 @@ import java.util.UUID;
 
 @Repository
 public interface JpaUserSessionRepository extends JpaRepository<UserSessionEntity, UUID> {
-    List<UserSessionEntity> findByUserIdAndChannel(UUID userId, String channel);
-
     boolean existsByIdAndActiveTrue(UUID id);
 
     List<UserSessionEntity> findByUserIdAndActiveTrue(UUID userId);

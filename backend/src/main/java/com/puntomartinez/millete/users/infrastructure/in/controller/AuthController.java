@@ -101,10 +101,7 @@ public class AuthController {
                 LoginRateLimitFilter.resolveClientIp(httpRequest);
         loginRateLimitFilter.resetForIp(clientIp);
 
-        UserSession session = manageUserSessionUseCase.createSession(
-                user.getId(),
-                UserSession.CHANNEL_WEB
-        );
+        UserSession session = manageUserSessionUseCase.createSession(user.getId());
 
         String jwt = tokenProvider.generateToken(user, session.getId());
 

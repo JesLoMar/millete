@@ -7,7 +7,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface UserSessionRepository {
-    List<UserSession> findByUserIdAndChannel(UUID userId, String channel);
     Optional<UserSession> findById(UUID id);
     UserSession save(UserSession session);
     boolean existsByIdAndActiveTrue(UUID id);

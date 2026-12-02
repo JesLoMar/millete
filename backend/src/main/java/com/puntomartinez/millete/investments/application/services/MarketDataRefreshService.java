@@ -103,7 +103,7 @@ public class MarketDataRefreshService
             Instant from = resolveSeriesFrom(
                     assetPriceRepository
                             .findLatestAt(asset.getId(), to)
-                            .map(AssetPrice::timestamp)
+                            .map(price -> price.timestamp().minus(Duration.ofDays(1)))
                             .orElse(null),
                     command.from(),
                     fallbackFrom,

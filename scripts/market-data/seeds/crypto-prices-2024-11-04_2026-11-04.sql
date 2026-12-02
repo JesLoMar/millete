@@ -11,9 +11,8 @@
 --   * Idempotente: se puede ejecutar varias veces sin duplicar precios.
 --   * No modifica activos existentes (ON CONFLICT stable_catalog_id DO NOTHING).
 --   * Solo inserta precios si el activo existente está en la misma divisa.
---   * Fuentes con prefijo SEED_ para no pisar los precios vivos de la app.
---   * fetched_at fijo al final del rango: una actualización viva posterior gana.
---   * Solo se guarda el precio de apertura/snapshot en close; open/high/low/volume quedan NULL.
+--   * El snapshot de las 00:00 UTC se usa como referencia provisional del día anterior.
+--   * Las semillas no sustituyen un precio existente del mismo activo y día.
 --
 -- Importación recomendada:
 --   sh manage.sh seed-prices
@@ -112,8 +111,10 @@ ON CONFLICT (stable_catalog_id) DO NOTHING;
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -121,8 +122,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -862,14 +865,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:aave'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- ADA (Cardano) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -877,8 +882,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -1618,14 +1625,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:cardano'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- ARB (Arbitrum) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -1633,8 +1642,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -2374,14 +2385,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:arbitrum'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- ASTER (Aster) - 395 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -2389,8 +2402,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -2794,14 +2809,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:aster-2'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- AVAX (Avalanche) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -2809,8 +2826,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -3550,14 +3569,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:avalanche-2'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- BCH (Bitcoin Cash) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -3565,8 +3586,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -4306,14 +4329,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:bitcoin-cash'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- BGB (Bitget Token) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -4321,8 +4346,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -5062,14 +5089,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:bitget-token'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- BNB (BNB) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -5077,8 +5106,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -5818,14 +5849,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:binancecoin'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- BTC (Bitcoin) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -5833,8 +5866,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -6574,14 +6609,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:bitcoin'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- BTW (Bitway) - 247 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -6589,8 +6626,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -6846,14 +6885,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:bitway'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- CC (Canton) - 360 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -6861,8 +6902,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -7231,14 +7274,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:canton-network'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- CRO (Cronos) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -7246,8 +7291,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -7987,14 +8034,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:crypto-com-chain'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- DOGE (Dogecoin) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -8002,8 +8051,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -8743,14 +8794,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:dogecoin'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- DOT (Polkadot) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -8758,8 +8811,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -9499,14 +9554,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:polkadot'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- ENA (Ethena) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -9514,8 +9571,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -10255,14 +10314,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:ethena'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- ETH (Ethereum) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -10270,8 +10331,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -11011,14 +11074,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:ethereum'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- GRAM (Gram (prev. Toncoin)) - 696 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -11026,8 +11091,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -11732,14 +11799,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:the-open-network'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- HBAR (Hedera) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -11747,8 +11816,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -12488,14 +12559,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:hedera-hashgraph'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- HTX (HTX DAO) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -12503,8 +12576,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -13244,14 +13319,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:htx-dao'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- HYPE (Hyperliquid) - 705 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -13259,8 +13336,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -13974,14 +14053,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:hyperliquid'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- ICP (Internet Computer) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -13989,8 +14070,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -14730,14 +14813,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:internet-computer'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- LEO (LEO Token) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -14745,8 +14830,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -15486,14 +15573,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:leo-token'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- LINK (Chainlink) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -15501,8 +15590,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -16242,14 +16333,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:chainlink'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- LTC (Litecoin) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -16257,8 +16350,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -16998,14 +17093,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:litecoin'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- M (MemeCore) - 490 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -17013,8 +17110,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -17513,14 +17612,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:memecore'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- MNT (Mantle) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -17528,8 +17629,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -18269,14 +18372,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:mantle'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- MORPHO (Morpho) - 398 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -18284,8 +18389,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -18692,14 +18799,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:morpho'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- NEAR (NEAR Protocol) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -18707,8 +18816,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -19448,14 +19559,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:near'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- OKB (OKB) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -19463,8 +19576,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -20204,14 +20319,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:okb'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- ONDO (Ondo) - 573 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -20219,8 +20336,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -20802,14 +20921,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:ondo-finance'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- PAXG (PAX Gold) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -20817,8 +20938,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -21558,14 +21681,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:pax-gold'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- PEPE (Pepe) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -21573,8 +21698,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -22314,14 +22441,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:pepe'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- PUMP (Pump.fun) - 420 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -22329,8 +22458,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -22759,14 +22890,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:pump-fun'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- QNT (Quant) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -22774,8 +22907,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -23515,14 +23650,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:quant-network'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- RAIN (Rain) - 421 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -23530,8 +23667,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -23961,14 +24100,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:rain'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- SHIB (Shiba Inu) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -23976,8 +24117,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -24717,14 +24860,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:shiba-inu'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- SKY (Sky) - 414 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -24732,8 +24877,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -25156,14 +25303,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:sky'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- SOL (Solana) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -25171,8 +25320,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -25912,14 +26063,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:solana'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- SUI (Sui) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -25927,8 +26080,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -26668,14 +26823,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:sui'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- TAO (Bittensor) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -26683,8 +26840,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -27424,14 +27583,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:bittensor'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- TRX (TRON) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -27439,8 +27600,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -28180,14 +28343,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:tron'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- UNI (Uniswap) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -28195,8 +28360,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -28936,14 +29103,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:uniswap'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- WBT (WhiteBIT Coin) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -28951,8 +29120,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -29692,14 +29863,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:whitebit'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- WLD (Worldcoin) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -29707,8 +29880,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -30448,14 +30623,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:worldcoin-wld'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- WLFI (World Liberty Financial) - 430 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -30463,8 +30640,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -30903,14 +31082,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:world-liberty-financial'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- XAUT (Tether Gold) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -30918,8 +31099,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -31659,14 +31842,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:tether-gold'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- XLM (Stellar) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -31674,8 +31859,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -32415,14 +32602,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:stellar'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- XMR (Monero) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -32430,8 +32619,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -33171,14 +33362,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:monero'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- XRP (XRP) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -33186,8 +33379,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -33927,14 +34122,16 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:ripple'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 -- ZEC (Zcash) - 731 precios
 INSERT INTO asset_prices (
     id,
     shared_asset_id,
+    price_date,
     price_timestamp,
     close,
+    price_quality,
     currency,
     source,
     fetched_at
@@ -33942,8 +34139,10 @@ INSERT INTO asset_prices (
 SELECT
     gen_random_uuid(),
     sa.id,
+    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,
     v.price_timestamp,
     v.close,
+    1,
     'USD',
     v.source,
     '2026-11-04T00:00:00Z'::timestamptz
@@ -34683,7 +34882,7 @@ CROSS JOIN (VALUES
 ) AS v(price_timestamp, close, source)
 WHERE sa.stable_catalog_id = 'CRYPTO:zcash'
   AND sa.currency = 'USD'
-ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING;
+ON CONFLICT (shared_asset_id, price_date) DO NOTHING;
 
 COMMIT;
 

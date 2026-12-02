@@ -74,7 +74,6 @@
     "successAll": "他のすべてのセッションが終了しました",
     "error": "セッションの管理中にエラーが発生しました",
     "web": "Web",
-    "telegram": "Telegram",
     "empty": "有効なセッションはありません。"
   },
   "deleteAccount": {

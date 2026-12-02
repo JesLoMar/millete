@@ -23,13 +23,6 @@ public class UserSessionPostgresAdapter implements UserSessionRepository {
     }
 
     @Override
-    public List<UserSession> findByUserIdAndChannel(UUID userId, String channel) {
-        return repository.findByUserIdAndChannel(userId, channel).stream()
-                .map(mapper::toDomain)
-                .toList();
-    }
-
-    @Override
     public Optional<UserSession> findById(UUID id) {
         return repository.findById(id)
                 .map(mapper::toDomain);

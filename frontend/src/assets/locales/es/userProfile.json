@@ -74,7 +74,6 @@
     "successAll": "Todas las demás sesiones han sido cerradas",
     "error": "Error al gestionar sesiones",
     "web": "Web",
-    "telegram": "Telegram",
     "empty": "No hay sesiones activas."
   },
   "deleteAccount": {

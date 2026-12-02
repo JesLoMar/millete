@@ -10,9 +10,11 @@ Flyway mantiene el esquema relacional; Hibernate usa validación del esquema y n
 | [`V2__v0.1.0.sql`](../../backend/src/main/resources/db/migration/V2__v0.1.0.sql) | Preferencias, sesiones, metas personales y notificaciones; cambios del modelo de metas compartidas |
 | [`V3__v0.1.3.sql`](../../backend/src/main/resources/db/migration/V3__v0.1.3.sql) | Cambios de sesiones |
 | [`V4__remove_telegram_integration.sql`](../../backend/src/main/resources/db/migration/V4__remove_telegram_integration.sql) | Retira estructuras de Telegram |
-| [`V5__v0.2.0.sql`](../../backend/src/main/resources/db/migration/V5__v0.2.0.sql) | Ajustes generales y nuevo ledger de inversiones |
+| [`V5__v0.2.0.sql`](../../backend/src/main/resources/db/migration/V5__v0.2.0.sql) | Ledger de inversiones con un precio por activo y día, simplificación de sesiones y retirada de los campos premium sin uso |
 
-El historial real contiene V1–V5. V5 retira el modelo antiguo de inversiones y crea activos compartidos y personales, actividades, snapshots de holdings, lotes y consumos FIFO, posiciones derivadas, precios, FX, tracking e idempotencia. También introduce `failure_count` para transacciones planificadas y tipos de transferencia para enlazar transacciones financieras con actividades de inversión.
+V5 retira el modelo antiguo de inversiones y crea activos compartidos y personales, actividades, snapshots de holdings, lotes y consumos FIFO, posiciones derivadas, precios, FX, tracking e idempotencia. También introduce `failure_count` para transacciones planificadas y tipos de transferencia para enlazar transacciones financieras con actividades de inversión.
+
+La V5 definitiva admite instalaciones nuevas y actualizaciones desde V4. Una base de desarrollo que ya aplicó una V5 provisional no coincide con el historial de esta versión: no la uses para validar la actualización.
 
 ## Tablas y relaciones vigentes
 

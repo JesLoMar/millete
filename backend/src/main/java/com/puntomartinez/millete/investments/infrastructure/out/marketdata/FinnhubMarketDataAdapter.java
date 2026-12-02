@@ -14,6 +14,8 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -114,6 +116,7 @@ final class FinnhubMarketDataAdapter
             JsonNode timestamps =
                     candles.path("t");
 
+            DailyPriceSelection selection = new DailyPriceSelection();
             for (
                     int index = 0;
                     index < timestamps.size();
@@ -126,8 +129,12 @@ final class FinnhubMarketDataAdapter
                                         .asLong()
                         );
 
-                if (timestamp.isBefore(from)
-                        || timestamp.isAfter(to)) {
+                LocalDate date = LocalDate.ofInstant(timestamp, ZoneOffset.UTC);
+                Instant availableAt = date.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+
+                if (availableAt.isBefore(from)
+                        || availableAt.isAfter(to)
+                        || availableAt.isAfter(fetchedAt)) {
                     continue;
                 }
 
@@ -141,35 +148,21 @@ final class FinnhubMarketDataAdapter
                     continue;
                 }
 
-                result.add(
+                selection.add(
                         new AssetPrice(
                                 UUID.randomUUID(),
                                 asset.getId(),
-                                timestamp,
-                                decimalAt(
-                                        candles.path("o"),
-                                        index
-                                ),
-                                decimalAt(
-                                        candles.path("h"),
-                                        index
-                                ),
-                                decimalAt(
-                                        candles.path("l"),
-                                        index
-                                ),
+                                date,
+                                availableAt,
                                 close,
-                                null,
-                                decimalAt(
-                                        candles.path("v"),
-                                        index
-                                ),
+                                AssetPrice.Quality.CLOSE,
                                 asset.getCurrency(),
                                 PROVIDER,
                                 fetchedAt
                         )
                 );
             }
+            result.addAll(selection.prices());
         }
 
         return List.copyOf(result);
