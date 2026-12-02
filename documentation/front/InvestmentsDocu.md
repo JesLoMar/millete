@@ -20,7 +20,7 @@ La actualización de datos de mercado es una acción explícita del usuario. El 
 
 | Archivo | Responsabilidad visible |
 |---|---|
-| `pages/page.tsx` | Lee tracking, fija `asOf`, compone pestañas y abre configuración/registro/refresh. |
+| `pages/page.tsx` | Lee el estado de seguimiento, compone las pestañas y abre los diálogos. `usePortfolio` calcula un `asOf` nuevo en cada petición manteniendo la misma clave de caché. |
 | `components/InvestmentTabs.tsx` | Pestañas `portfolio`, `activity`, `performance`, `holdings`, `assets` y `status`. |
 | `PortfolioPanel.tsx`, `PortfolioSummary.tsx`, `CashBalancesCard.tsx` | Valoración a fecha, resumen, posiciones y saldos por moneda. |
 | `ActivityHistory.tsx`, `ActivityDetailsDialog.tsx`, `EditActivityDialog.tsx` | Historial, detalle y edición de actividades admitidas. |
@@ -50,9 +50,9 @@ Todos los paths se añaden a `/investments` por `investmentsService`; los nombre
 | GET `/lots/closed?from=&to=&page=&size=` | Página de lotes con base de coste, proceeds, ganancia y marcas estimadas/incompletas. |
 | GET `/performance?from=&to=` | Métricas de período y `status` calculable/no calculable. |
 | GET `/shared-assets?search=`; GET `/user-assets?search=` | Catálogos usados por AssetPicker y catálogo combinado. |
-| POST `/user-assets`; PUT `/user-assets/{id}`; POST `/user-assets/{id}/prices` | Alta `{name,type,sector,origin,initialPrice}`, edición `{name,sector}`, precio `{unitPrice}`. |
+| POST `/user-assets`; PUT `/user-assets/{id}`; POST `/user-assets/{id}/prices` | Alta `{name,type,sector,origin,initialPrice}`. Con seguimiento configurado, el formulario exige y añade `openingPosition: {quantity, acquisitionCost}`; sin seguimiento, registra solo el activo y su precio. Edición `{name,sector}`, precio `{unitPrice}`. |
 | GET `/sectors` | Sectores seleccionables. |
-| GET `/shared-assets/{id}/prices?from=&to=&page=&size=`; GET `/fx-rates?baseCurrency=&quoteCurrency=&from=&to=` | Históricos paginados de precios y cambio. |
+| GET `/shared-assets/{id}/prices?from=&to=&page=&size=`; GET `/fx-rates?baseCurrency=&quoteCurrency=&from=&to=` | Históricos paginados de precios y cambio. La tabla de precios compartidos muestra `priceDate`, el único valor `close` y su calidad: `CLOSE`, `ADJUSTED_CLOSE` o `INTRADAY`. |
 | POST `/market-data/refresh` | `{ currencyPairs, from?, to? }`; el diálogo actual envía pares y deja el rango omitido. |
 | GET `/health`; GET `/ledger/snapshot`; POST `/ledger/restore` | Reporte de issues, snapshot de ledger, y restauración explícita de snapshot. |
 

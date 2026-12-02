@@ -23,8 +23,8 @@ Componentes: [`frontend/src/features/dashboard/components`](../../frontend/src/f
 | Clave | Solicitud | Datos mostrados |
 |---|---|---|
 | `dashboardMetrics, period` | GET `/dashboard/metrics?period=` | balance, income, expenses, savings y tendencias. |
-| `historyChart, period` | GET `/dashboard/history?period=` | labels y data para gráfico de historial. |
-| `categoryStats, period` | GET `/dashboard/categories?period=` | nombres, amounts y porcentajes para donut. |
+| `historyChart, period` | GET `/dashboard/history?period=` | `points` con `start`, `end`, `income` y `expenses` para el gráfico. |
+| `categoryStats, period` | GET `/dashboard/categories?period=` | `categories` e `incomeCategories` se mapean por separado a datos de gastos e ingresos para el gráfico. |
 | `budgets, period` | GET `/dashboard/budgets?period=` | presupuesto, gasto, límite y porcentaje. |
 | `recentTransactions` | GET `/dashboard/recent-transactions?limit=6` | lista de hasta seis transacciones recientes y categoría/color. |
 

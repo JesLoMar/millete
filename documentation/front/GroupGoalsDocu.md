@@ -18,7 +18,7 @@ Los hooks actuales llaman a `/goals` (no `/group-goals`) mediante `apiClient`.
 
 | Método y path | Datos que usa la interfaz |
 |---|---|
-| GET `/goals?page=&size=12` | Lista `{id,name,monthlyTarget,memberCount/activeMembers,isAdmin}`; muestra 4 por página en UI. |
+| GET `/goals?page=&size=12` | El cliente envía `page` y `size`, pero el endpoint devuelve un array sin paginación del servidor. El hook adapta la lista y muestra hasta cuatro metas por página en pantalla. |
 | GET `/goals/{id}` | Detalle con nombre/objetivo/modo/admin, miembros y contribuciones; el mapper normaliza rol y tipo de contribución. |
 | GET `/goals/{id}/contributions?page=&size=60` | Historial con aportante, importe, tipo y fecha; UI muestra 20 por página. |
 | POST `/goals` | `{name,monthlyTarget,distributionMode}`. |

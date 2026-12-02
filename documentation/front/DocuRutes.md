@@ -26,4 +26,4 @@ Aunque existe una constante `ROUTES.wiki`, `App.tsx` no monta una ruta Wiki. Por
 | `/notifications` | Protegido | Centro de notificaciones |
 | `*` | Bajo grupo protegido | Navega a `/dashboard` |
 
-`ProtectedRoute` muestra spinner mientras `isLoading`; si offline mantiene el estado de acceso que entrega AuthContext y la UI de autenticación ofrece reintento donde está implementada. Las pantallas se cargan con `React.lazy`; `Suspense` presenta spinner mientras llega el módulo.
+`ProtectedRoute` muestra un spinner mientras `isLoading`. Si el contexto informa modo offline, muestra un error de conexión con botón de reintento en lugar de la página protegida. Sin sesión redirige al login y conserva el destino solicitado. Las pantallas se cargan con `React.lazy`; `Suspense` presenta un spinner mientras llega el módulo.

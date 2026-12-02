@@ -4,15 +4,15 @@ El cliente mantiene la identidad autenticada en memoria. La sesión la gestiona 
 
 ## Arranque y sesión
 
-[`AuthContext.tsx`](../../frontend/src/features/auth/context/AuthContext.tsx) consulta `GET /auth/me/topnav` al iniciar. Una respuesta válida establece nombre, email e identificador de sesión; un 401 limpia el estado, mientras un fallo no-401 marca `isOffline` y permite reintentar con `retryAuth`. El contexto no confunde indisponibilidad de red con sesión inválida. `sessionCache` conserva solo datos de presentación no sensibles en `sessionStorage`; no es autenticación ni protección frente a XSS ([`sessionCache.ts`](../../frontend/src/shared/utils/sessionCache.ts)).
+[`AuthContext.tsx`](../../frontend/src/features/auth/context/AuthContext.tsx) comprueba primero que `GET /health` devuelve `204` y luego consulta `GET /auth/me/topnav`. Si falla la primera consulta, marca el servidor como no disponible; si la segunda devuelve `401`, limpia la sesión. Otros fallos de la consulta de sesión se distinguen de un `401`. `retryAuth` repite la comprobación. `sessionCache` conserva datos de presentación en `sessionStorage`, no credenciales ([`sessionCache.ts`](../../frontend/src/shared/utils/sessionCache.ts)).
 
 El cliente Axios usa `withCredentials: true`; no añade un encabezado Bearer ([`axiosClient.ts`](../../frontend/src/shared/api/axiosClient.ts)). Un 401 de rutas no-auth puede emitir `auth:logout`; los errores de autenticación y solicitudes que lo omiten siguen rutas específicas.
 
 ## Login y registro
 
-La página [`page.tsx`](../../frontend/src/features/auth/pages/page.tsx) ofrece login y registro. Los esquemas de [`auth.schema.ts`](../../frontend/src/features/auth/schemas/auth.schema.ts) validan contraseña y campos; `useLoginMutation` envía credenciales y luego recupera el perfil. El destino posterior al login se resuelve mediante `handlePostAuthSuccess` y `sanitizeRedirect`; el registro usa su propia secuencia de servicio/mutación.
+La página [`page.tsx`](../../frontend/src/features/auth/pages/page.tsx) ofrece login y registro. Los esquemas de [`auth.schema.ts`](../../frontend/src/features/auth/schemas/auth.schema.ts) validan contraseña y campos. Tras enviar credenciales, el contexto reutiliza la respuesta del login si contiene `sessionId`; de lo contrario consulta `GET /auth/me/topnav`. `handlePostAuthSuccess` y `sanitizeRedirect` resuelven el destino posterior al login.
 
-Los servicios usan `POST /auth/login`, `POST /auth/register` y `GET /auth/me/topnav` ([`auth.service.ts`](../../frontend/src/features/auth/services/auth.service.ts)). El frontend documenta solo los datos que consume, no requisitos internos del backend.
+[`auth.service.ts`](../../frontend/src/features/auth/services/auth.service.ts) envía `POST /auth/login` y `POST /auth/register`; las comprobaciones y el logout pertenecen al contexto de autenticación.
 
 ## Cierre
 
@@ -26,7 +26,7 @@ Los servicios usan `POST /auth/login`, `POST /auth/register` y `GET /auth/me/top
 |---|---|
 | Login | `POST /auth/login` con `{identifier,password}`; `handlePostAuthSuccess` actualiza contexto y resuelve ruta interna mediante destino previo o parámetro redirect sanitizado. Error muestra mensaje API/fallback. |
 | Registro | `POST /auth/register` con username/email/password y la zona horaria del navegador. La cuenta se crea con EUR como moneda local. Después se inicia sesión con el nombre de usuario o el correo; si falla el inicio automático, se informa y se permite continuar manualmente. |
-| Rehidratación | Al montar se consulta `GET /auth/me/topnav` con timeout de 6 s. Respuesta 401 se trata como sesión no autenticada; indisponibilidad marca modo offline sin borrar por ello la sesión. `retryAuth` repite la comprobación. |
+| Rehidratación | `GET /health` y, si responde `204`, `GET /auth/me/topnav`, cada una con timeout de 6 s. El `401` de la segunda significa que no hay sesión autenticada. |
 | Logout | Limpieza inmediata local, incremento de auth epoch, vaciado de React Query y `POST /auth/logout` con timeout corto; fallo de red no impide limpiar UI. |
 
-La respuesta de perfil consumida incluye `username`, `email` y `sessionId`; el usuario visible deriva nombre de username o parte local del email. `isAuthenticated` se deriva de que haya usuario en memoria.
+`username`, `email` y `sessionId` se aceptan como campos opcionales o nulos. El nombre visible usa `username`, la parte local del email o, en su defecto, `Usuario`. `isAuthenticated` se deriva de que haya usuario en memoria.

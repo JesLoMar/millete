@@ -10,7 +10,7 @@ La feature presenta transacciones ordinarias y planificadas (recurrentes), con r
 
 Los diálogos permiten crear/editar transacciones y recurrencias. [`useTransactionMutation.ts`](../../frontend/src/features/transactions/hooks/useTransactionMutation.ts) agrupa las operaciones y sus invalidaciones. La creación exige categoría desde la interfaz; edición puede manejar categoría nula según su formulario. Mensajes y contratos se extraen de los componentes y tipos actuales.
 
-El cálculo de próxima ejecución y etiquetas de frecuencia se implementa en [`utils.ts`](../../frontend/src/features/transactions/utils.ts). El cliente puede mostrar un aviso de límite si la respuesta incluye `limitExceeded`; no garantiza reglas de cálculo del servidor.
+El cálculo para mostrar la próxima ejecución y las etiquetas de frecuencia se implementa en [`utils.ts`](../../frontend/src/features/transactions/utils.ts).
 
 ## Código
 
@@ -30,6 +30,6 @@ Cada bloque del servidor contiene hasta cuatro páginas de la interfaz. Al abrir
 
 `NewTransactionDialog` valida descripción, categoría e importe positivo; traduce gasto/ingreso a signo de importe al formar payload. Edición permite categoría nula. Formularios recurrentes requieren los campos de frecuencia e inicio, con fin opcional. `CategorySelect` carga las categorías; las filas muestran color de categoría devuelto por API y alternativa visual si falta.
 
-La consulta muestra skeleton durante carga y distingue lista vacía de ausencia de resultados filtrados. Filtros, búsqueda y período forman parte de la identidad de consulta; la página de visualización cambia entre bloques por hook compartido. Borrado abre confirmación y mantiene diálogo si la mutación falla. Las mutaciones normales invalidan `transactions`, `transactionMetrics`, `dashboardMetrics`, `historyChart`, `categoryStats`, `budgets`, `recentTransactions`; las recurrentes invalidan `plannedTransactions`. Errores se notifican con el mensaje de API si existe, o la traducción. La respuesta de crear/editar puede contener `limitExceeded`; solo en ese caso el hook muestra el aviso correspondiente.
+La consulta muestra skeleton durante carga y distingue lista vacía de ausencia de resultados filtrados. Filtros, búsqueda y período forman parte de la identidad de consulta; la página de visualización cambia entre bloques por hook compartido. Borrado abre confirmación y mantiene diálogo si la mutación falla. Las mutaciones normales invalidan `transactions`, `transactionMetrics`, `dashboardMetrics`, `historyChart`, `categoryStats`, `budgets`, `recentTransactions`; las recurrentes invalidan `plannedTransactions`. Errores se notifican con el mensaje de API si existe, o la traducción.
 
 El servicio de recurrencias se implementa mediante `usePlannedTransactions.ts`; tanto fechas como formato de periodicidad son presentación del cliente. No afirmar que el cliente ejecuta las transacciones programadas.

@@ -4,7 +4,9 @@ El asistente acepta texto libre, solicita una interpretación y presenta accione
 
 ## Flujo
 
-[`AssistantCard.tsx`](../../frontend/src/features/assistant/components/AssistantCard.tsx) valida entrada no vacía, muestra ejemplos y estados de envío/error. Envía texto a `POST /assistant/interpret` mediante [`assistant.service.ts`](../../frontend/src/features/assistant/services/assistant.service.ts), con timeout específico y sin notificación global duplicada.
+[`QuickActions.tsx`](../../frontend/src/features/dashboard/components/QuickActions.tsx) consulta `GET /assistant/availability`. El botón del asistente solo aparece si la consulta tiene éxito y devuelve `available: true`; no aparece durante la carga inicial ni si la consulta falla.
+
+[`AssistantDialog.tsx`](../../frontend/src/features/assistant/components/AssistantDialog.tsx) valida que la entrada no esté vacía, muestra ejemplos y estados de envío/error. Envía texto a `POST /assistant/interpret` mediante [`assistant.service.ts`](../../frontend/src/features/assistant/services/assistant.service.ts), con timeout específico y sin notificación global duplicada.
 
 La respuesta de tipo `UNKNOWN`, ausencia de acción/datos o acción `EDIT_CATEGORY` se trata como no admitida en la interfaz. Las interpretaciones restantes abren `AssistantActionDialog` para revisión. Tipos en [`types/index.ts`](../../frontend/src/features/assistant/types/index.ts). El comportamiento del modelo/servidor no se infiere desde el cliente.
 

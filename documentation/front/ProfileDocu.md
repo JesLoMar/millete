@@ -21,7 +21,7 @@ Las secciones `PersonalInfoSection`, `ChangePasswordSection`, `SessionsSection` 
 | `profileService` | GET/PUT `/profile` | Obtener `ProfileResponse`; actualización con campos opcionales de nombre/email y contraseña actual. |
 | | PUT `/profile/password` | `currentPassword,newPassword`; la mutación notifica y cierra sesión en éxito. |
 | | GET/PUT `/profile/preferences` | Preferencias, incluyendo `localCurrency`, formato de moneda y `timezone`; el cliente cachea preferencias de presentación en sessionCache y consulta de nuevo al invalidar `preferences`. |
-| | GET `/profile/sessions` | Lista sesiones con identificador, estado y fecha. |
+| | GET `/profile/sessions` | Lista sesiones activas. Cada entrada contiene `id`, `active` y `createdAt`; no hay campo `channel`. |
 | | DELETE `/profile/sessions/{id}` / DELETE `/profile/sessions` | Cierre de una sesión o de las demás; interfaz muestra confirmación y refresca sesiones. |
 | | POST `/profile/deactivate` | Solicitud con contraseña; éxito desencadena logout en el cliente. |
 

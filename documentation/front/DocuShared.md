@@ -24,7 +24,7 @@
 
 ## Manejo HTTP
 
-`axiosClient` toma `VITE_API_URL` o el fallback `/api/v1` de desarrollo, timeout de 30 segundos, JSON y credenciales incluidas. El interceptor de request registra el auth epoch, no adjunta token. En response, cancelaciones se propagan; 401 puede emitir evento global salvo petición auth, petición marcada `skipAuthErrorHandler` o epoch antiguo. Otros errores generan toast salvo `skipGlobalErrorNotify`, con texto de respuesta `message`, `error`, mensaje Axios o traducción; códigos 403, 404, 409, 5xx y timeout tienen descripción contextual.
+`axiosClient` usa `VITE_API_URL` o, si no está definida, `http://localhost:8080/api/v1`. La compilación Docker configura `/api/v1` por defecto. El timeout es de 30 segundos y las solicitudes incluyen credenciales. El interceptor registra el auth epoch, no adjunta un token. Las cancelaciones se propagan; un 401 puede emitir el evento global salvo en peticiones de autenticación, marcadas con `skipAuthErrorHandler` o con un epoch antiguo. Otros errores muestran un aviso salvo `skipGlobalErrorNotify`.
 
 ## Paginador compartido
 
