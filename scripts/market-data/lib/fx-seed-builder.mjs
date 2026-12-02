@@ -70,6 +70,13 @@ export function pairLabel(pair) {
     return `${pair.base}/${pair.quote}`;
 }
 
+export function fxTradingDates(from, to, closed = new Set()) {
+    return eachDate(from, to).filter((date) => {
+        const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+        return weekday !== 0 && weekday !== 6 && !closed.has(date);
+    });
+}
+
 export function providerDescription(source) {
     return `${source.provider}:${source.ticker ?? source.pair ?? source.id}`;
 }
@@ -107,7 +114,7 @@ function renderFxInsert(result, fetchedAt) {
     const { pair, rows } = result;
 
     const valueRows = rows.map((row, index) => {
-        const timestamp = `${row.date}T00:00:00Z`;
+        const timestamp = new Date(row.timestamp).toISOString();
         const timestampSql = index === 0
             ? `'${timestamp}'::timestamptz`
             : `'${timestamp}'`;
@@ -159,7 +166,7 @@ export function renderFxSeedSql({ pairs, range, results, fetchedAt, generatedBy 
         '-- Características:',
         '--   * Idempotente: se puede ejecutar varias veces sin duplicar tipos de cambio.',
         '--   * Fuentes con prefijo SEED_ para no pisar los FX vivos de la aplicación.',
-        '--   * fetched_at fijo al final del rango: una actualización viva posterior gana.',
+        '--   * La cotización no está disponible antes del fin de su sesión.',
         '--   * Cada fila es un par directo BASE/QUOTE; no se guardan inversos derivados.',
         '--',
         '-- Importación manual:',
@@ -222,10 +229,15 @@ function formatGaps(dates, limit = 20) {
     return `${dates.length}<br><small>${shown}${suffix}</small>`;
 }
 
-export function renderFxCoverageReport({ pairs, range, results }) {
+export function renderFxCoverageReport({ pairs, range, results, expectedDates }) {
     const totalDays = daysBetween(range.from, range.to);
+    const allDates = expectedDates ?? eachDate(range.from, range.to);
+    const covered = (rows) => {
+        const present = new Set(rows.map(({ date }) => date));
+        return allDates.filter((date) => present.has(date)).length;
+    };
     const totalRows = results.reduce((sum, result) => sum + result.rows.length, 0);
-    const complete = results.filter((result) => result.rows.length === totalDays).length;
+    const complete = results.filter((result) => covered(result.rows) === allDates.length).length;
     const partial = results.length - complete;
 
     const lines = [
@@ -233,6 +245,7 @@ export function renderFxCoverageReport({ pairs, range, results }) {
         '',
         `- **Rango:** ${range.from} -> ${range.to}`,
         `- **Días naturales:** ${totalDays}`,
+        ...(expectedDates ? [`- **Sesiones exigidas:** ${expectedDates.length}`] : []),
         `- **Pares:** ${pairs.length}`,
         `- **Tipos de cambio:** ${formatInteger(totalRows)}`,
         `- **Pares con cobertura completa:** ${complete}`,
@@ -249,14 +262,13 @@ export function renderFxCoverageReport({ pairs, range, results }) {
         const first = rows[0]?.date ?? '—';
         const last = rows.at(-1)?.date ?? '—';
         const present = new Set(rows.map((row) => row.date));
-        const allDates = eachDate(range.from, range.to);
         const internalGaps = first === '—'
             ? []
             : allDates.filter((date) => date > first && date < last && !present.has(date));
 
         lines.push(
             `| ${pairLabel(pair)} | ${formatInteger(rows.length)} | `
-            + `${formatPercent(rows.length, totalDays)} | ${first} | ${last} | `
+            + `${formatPercent(covered(rows), allDates.length)} | ${first} | ${last} | `
             + `${formatGaps(internalGaps)} | ${formatSources(result.sourceCounts)} |`,
         );
     }
@@ -264,7 +276,7 @@ export function renderFxCoverageReport({ pairs, range, results }) {
     lines.push('');
     lines.push('## Notas');
     lines.push('');
-    lines.push('- Las fechas son UTC y el tipo de cambio guardado es la apertura de la vela diaria de Yahoo Finance.');
+    lines.push('- Las fechas corresponden al mercado y se guarda el cierre de la vela diaria de Yahoo Finance.');
     lines.push('- El mercado de divisas cierra los fines de semana: los sábados y domingos aparecen como huecos normales.');
     lines.push('- `fetched_at` se fija al final del rango para que los FX vivos posteriores tengan prioridad.');
     lines.push('- Las fuentes `SEED_*` se pueden borrar sin afectar a los tipos obtenidos por la aplicación.');

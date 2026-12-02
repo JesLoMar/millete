@@ -1,12 +1,8 @@
 /**
  * Adaptadores de proveedores de precios diarios para el generador de seeds.
  *
- * Cada adaptador devuelve una lista ordenada de filas con la forma:
- *   { date: 'YYYY-MM-DD', open: number, close: number, volume: number | null }
- *
- * `date` es siempre la fecha UTC del inicio de la vela diaria. Para las velas
- * OHLC se usa el precio de apertura, que es el precio vigente a las 00:00 UTC
- * del día (o al inicio de la sesión en proveedores bursátiles).
+ * A row carries the market date separately from the epoch milliseconds when
+ * the price became available: { date, timestamp, price, quality }.
  */
 
 const DAY_MS = 86_400_000;
@@ -39,29 +35,76 @@ function addDays(date, days) {
     return toDateKey(toEpochMs(date) + days * DAY_MS);
 }
 
+const zoneFormatters = new Map();
+const quality = Object.freeze({ INTRADAY: 1, ADJUSTED_CLOSE: 2, CLOSE: 3 });
+
+function marketDate(timestamp, zone) {
+    if (!zoneFormatters.has(zone)) {
+        zoneFormatters.set(zone, new Intl.DateTimeFormat('en-CA', {
+            timeZone: zone, calendar: 'gregory', numberingSystem: 'latn',
+            year: 'numeric', month: '2-digit', day: '2-digit',
+        }));
+    }
+    const parts = Object.fromEntries(zoneFormatters.get(zone).formatToParts(timestamp)
+        .map(({ type, value }) => [type, value]));
+    return `${parts.year.padStart(4, '0')}-${parts.month}-${parts.day}`;
+}
+
+function startOfMarketDate(date, zone) {
+    const utc = toEpochMs(date);
+    let low = utc - DAY_MS;
+    let high = utc + DAY_MS;
+    while (low < high) {
+        const mid = Math.floor((low + high) / 2);
+        if (marketDate(mid, zone) < date) low = mid + 1;
+        else high = mid;
+    }
+    return low;
+}
+
+export function comparePricePriority(a, b) {
+    return a.quality - b.quality || a.timestamp - b.timestamp;
+}
+
 function normaliseRows(rows, from, to) {
     const byDate = new Map();
 
     for (const row of rows) {
-        if (!Number.isFinite(row.open) || row.open <= 0) {
+        if (!Number.isFinite(row.price) || row.price <= 0
+            || !Number.isFinite(row.timestamp) || row.timestamp > Date.now()) {
             continue;
         }
 
-        const date = toDateKey(row.timestamp);
-
-        if (date < from || date > to || byDate.has(date)) {
+        if (row.date < from || row.date > to) {
             continue;
         }
 
-        byDate.set(date, {
-            date,
-            open: row.open,
-            close: Number.isFinite(row.close) && row.close > 0 ? row.close : row.open,
-            volume: Number.isFinite(row.volume) && row.volume >= 0 ? row.volume : null,
-        });
+        const current = byDate.get(row.date);
+        if (!current || comparePricePriority(row, current) > 0) byDate.set(row.date, row);
     }
 
     return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function candle(start, open, close, availableAt = start + DAY_MS) {
+    if (!Number.isFinite(start)) return [];
+    const date = toDateKey(start);
+    if (!Number.isFinite(availableAt) || availableAt <= start) availableAt = start + DAY_MS;
+    return [
+        { date, timestamp: start, price: Number(open), quality: quality.INTRADAY },
+        { date, timestamp: availableAt, price: Number(close), quality: quality.CLOSE },
+    ];
+}
+
+function diagnostic(text, headers) {
+    let detail = text;
+    for (const [name, value] of Object.entries(headers)) {
+        if (!value || !/authorization|key|token/i.test(name)) continue;
+        for (const secret of new Set([value, encodeURIComponent(value), JSON.stringify(value).slice(1, -1)])) {
+            detail = detail.replaceAll(secret, '[redacted]');
+        }
+    }
+    return detail.replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, 240);
 }
 
 async function requestJsonOnce(url, headers) {
@@ -81,7 +124,7 @@ async function requestJsonOnce(url, headers) {
 
         if (!response.ok) {
             throw new ProviderError(
-                `HTTP ${response.status}: ${body.slice(0, 240)}`,
+                `HTTP ${response.status}: ${diagnostic(body, headers)}`,
                 { retryable: response.status === 429 || response.status >= 500 },
             );
         }
@@ -89,7 +132,7 @@ async function requestJsonOnce(url, headers) {
         try {
             return JSON.parse(body);
         } catch {
-            throw new ProviderError(`Respuesta no JSON: ${body.slice(0, 240)}`);
+            throw new ProviderError(`Respuesta no JSON: ${diagnostic(body, headers)}`);
         }
     } catch (error) {
         if (error instanceof ProviderError) {
@@ -97,7 +140,7 @@ async function requestJsonOnce(url, headers) {
         }
 
         throw new ProviderError(
-            `Error de red: ${error?.message ?? String(error)}`,
+            `Error de red: ${diagnostic(error?.message ?? String(error), headers)}`,
             { retryable: true },
         );
     } finally {
@@ -127,7 +170,7 @@ async function fetchBinance({ pair, from, to }) {
         symbol: pair,
         interval: '1d',
         startTime: String(toEpochMs(from)),
-        endTime: String(toEpochMs(to)),
+        endTime: String(toEpochMs(to) + DAY_MS - 1),
         limit: '1000',
     });
 
@@ -138,20 +181,15 @@ async function fetchBinance({ pair, from, to }) {
     }
 
     return normaliseRows(
-        data.map((row) => ({
-            timestamp: Number(row[0]),
-            open: Number(row[1]),
-            close: Number(row[4]),
-            volume: Number(row[5]),
-        })),
+        data.flatMap((row) => candle(Number(row[0]), row[1], row[4], row[6] == null ? undefined : Number(row[6]))),
         from,
         to,
     );
 }
 
-async function fetchYahoo({ ticker, from, to }) {
-    const period1 = Math.floor(toEpochMs(from) / 1000);
-    const period2 = Math.floor((toEpochMs(to) + DAY_MS) / 1000);
+async function fetchYahoo({ ticker, from, to, fx = false }) {
+    const period1 = Math.floor(toEpochMs(addDays(from, -1)) / 1000);
+    const period2 = Math.floor(toEpochMs(addDays(to, 2)) / 1000);
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}`
         + `?period1=${period1}&period2=${period2}&interval=1d`;
 
@@ -165,14 +203,26 @@ async function fetchYahoo({ ticker, from, to }) {
 
     const timestamps = result.timestamp ?? [];
     const quote = result.indicators?.quote?.[0] ?? {};
+    const adjusted = result.indicators?.adjclose?.[0]?.adjclose ?? [];
+    const zone = result.meta?.exchangeTimezoneName ?? 'UTC';
+    const regular = result.meta?.currentTradingPeriod?.regular;
+    const session = Number.isFinite(regular?.start) && regular.end > regular.start
+        ? marketDate(regular.start * 1000, zone) : null;
 
     return normaliseRows(
-        timestamps.map((timestamp, index) => ({
-            timestamp: timestamp * 1000,
-            open: quote.open?.[index] ?? quote.close?.[index],
-            close: quote.close?.[index],
-            volume: quote.volume?.[index],
-        })),
+        timestamps.flatMap((seconds, index) => {
+            if (!Number.isFinite(seconds)) return [];
+            const timestamp = seconds * 1000;
+            const date = marketDate(timestamp, zone);
+            const availableAt = date === session
+                ? regular.end * 1000 : startOfMarketDate(addDays(date, 1), zone);
+            if (fx) return [{ date, timestamp: availableAt, price: quote.close?.[index], quality: quality.CLOSE }];
+            return [
+                { date, timestamp, price: quote.open?.[index], quality: quality.INTRADAY },
+                { date, timestamp: availableAt, price: adjusted[index], quality: quality.ADJUSTED_CLOSE },
+                { date, timestamp: availableAt, price: quote.close?.[index], quality: quality.CLOSE },
+            ];
+        }),
         from,
         to,
     );
@@ -197,12 +247,7 @@ async function fetchBybit({ pair, from, to }) {
     }
 
     return normaliseRows(
-        list.map((row) => ({
-            timestamp: Number(row[0]),
-            open: Number(row[1]),
-            close: Number(row[4]),
-            volume: Number(row[5]),
-        })).reverse(),
+        list.flatMap((row) => candle(Number(row[0]), row[1], row[4])),
         from,
         to,
     );
@@ -224,12 +269,9 @@ async function fetchGate({ pair, from, to }) {
     }
 
     return normaliseRows(
-        data.map((row) => ({
-            timestamp: Number(row[0]) * 1000,
-            open: Number(row[5]),
-            close: Number(row[2]),
-            volume: Number(row[6]),
-        })),
+        data.flatMap((row) => candle(
+            Number(row[0]) * 1000, row[5], row[7] === false || row[7] === 'false' ? undefined : row[2],
+        )),
         from,
         to,
     );
@@ -241,7 +283,7 @@ async function fetchMexc({ pair, from, to }) {
         symbol: pair,
         interval: '1d',
         startTime: String(toEpochMs(from)),
-        endTime: String(toEpochMs(to)),
+        endTime: String(toEpochMs(to) + DAY_MS - 1),
     });
 
     const data = await requestJson(url);
@@ -251,12 +293,7 @@ async function fetchMexc({ pair, from, to }) {
     }
 
     return normaliseRows(
-        data.map((row) => ({
-            timestamp: Number(row[0]),
-            open: Number(row[1]),
-            close: Number(row[4]),
-            volume: Number(row[5]),
-        })),
+        data.flatMap((row) => candle(Number(row[0]), row[1], row[4], row[6] == null ? undefined : Number(row[6]))),
         from,
         to,
     );
@@ -300,7 +337,7 @@ async function fetchCoinGecko({ id, quoteCurrency, from, to }) {
         url.search = new URLSearchParams({
             vs_currency: vsCurrency,
             from: String(Math.floor(toEpochMs(effectiveFrom) / 1000)),
-            to: String(Math.floor(toEpochMs(to) / 1000)),
+            to: String(Math.floor(toEpochMs(addDays(to, 1)) / 1000) + 1),
         });
 
         const headers = apiKey ? { 'x-cg-demo-api-key': apiKey } : {};
@@ -311,11 +348,15 @@ async function fetchCoinGecko({ id, quoteCurrency, from, to }) {
         }
 
         return normaliseRows(
-            json.prices.map(([timestamp, price]) => ({
-                timestamp,
-                open: Number(price),
-                close: Number(price),
-            })),
+            json.prices.flatMap(([timestamp, price]) => {
+                if (!Number.isFinite(timestamp)) return [];
+                const utcDate = toDateKey(timestamp);
+                const atCutoff = timestamp === toEpochMs(utcDate);
+                return [{
+                    date: atCutoff ? addDays(utcDate, -1) : utcDate,
+                    timestamp, price, quality: atCutoff ? quality.CLOSE : quality.INTRADAY,
+                }];
+            }),
             from,
             to,
         );

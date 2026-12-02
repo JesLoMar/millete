@@ -280,6 +280,22 @@ test a restore in an isolated environment.
 sh manage.sh restore
 ```
 
+Use only a trusted Millete backup. The script checks the compressed archive
+and streams it into a separate database. It checks that the application role
+can read `users` and `flyway_schema_history` before the atomic cutover; this is
+not a full schema check. For explicit ownership statements requiring more
+privileges, it retries in a clean staging database as the administrator.
+Failure preserves any original database; success keeps it as
+`millete_previous_*` if it existed. If it was missing, the restored database
+takes its name. Review retained databases before removing them.
+
+On a new PostgreSQL data directory, initialization uses the configured
+application role and password. Editing `.env` does not rotate credentials on
+an already initialized volume because Docker does not rerun initialization.
+An explicit init rerun also preserves the existing role password, unless
+`MILLETE_ROTATE_APP_PASSWORD=true` is set. Never configure a privileged role as
+the application user.
+
 ---
 
 ## Production Deployment Notes

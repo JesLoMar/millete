@@ -4,6 +4,43 @@ Genera e importa archivos SQL con precios diarios de las criptomonedas del
 catálogo y con tipos de cambio diarios (`fx_rates`). El mismo mecanismo está
 preparado para reutilizarse con acciones y ETFs más adelante.
 
+## Actualización diaria e instalación
+
+1. En la copia que mantiene las semillas, ejecuta después de que los
+   proveedores publiquen el último cierre:
+
+   ```bash
+   node scripts/market-data/update-daily-seed.mjs
+   ```
+
+2. El comando cubre primero el hueco desde la última fecha guardada y después
+   añade solo los días pendientes hasta ayer UTC. Los lotes completos quedan
+   en `seeds/daily/`, con SQL e informes separados para cripto y FX. No cambia
+   los SQL históricos incluidos. `--to` limita el rango y `--out-dir` permite
+   probar en otra carpeta.
+3. Las instalaciones nuevas con Docker Compose importan los dos SQL
+   incluidos y los lotes de `seeds/daily/` una vez que Flyway crea las tablas.
+   Las bases ya inicializadas no se importan de nuevo. El importador usa el
+   usuario de la aplicación, no el administrador del clúster. Incluye solo
+   archivos SQL de una distribución de confianza. Consulta el resultado con
+   `docker compose logs market-seed`.
+
+Si falta un precio de cripto o una cotización de cualquier par FX en un día
+hábil, el lote no se guarda y la siguiente ejecución vuelve a intentarlo.
+Los fines de semana no requieren FX. Para excluir un festivo confirmado,
+añade `--fx-closed YYYY-MM-DD` (repetible); no lo uses para omitir un fallo del proveedor.
+La exclusión también se aplica al SQL. Si un lote posterior falla, vuelve
+a ejecutar el mismo comando: las exclusiones ya guardadas se reconocen.
+Si se interrumpe el proceso y queda `.update-lock`, retíralo únicamente
+después de confirmar que no queda otro actualizador en ejecución.
+
+El comando **no publica** los lotes. Una descarga nueva solo contiene los
+lotes que se distribuyeron con esa copia; para reducir el hueco a un día
+hay que distribuir el seed al día y tener disponibles los proveedores de
+sincronización. El backend vuelve a consultar un día de solape de cripto
+para poder mejorar muestras provisionales. El arranque no descarga datos
+ni utiliza claves de mercado para la importación.
+
 ## Contenido
 
 | Archivo | Descripción |
@@ -40,6 +77,7 @@ Opciones:
 --to YYYY-MM-DD     Fecha final (por defecto 2026-11-04)
 --manifest <ruta>   Manifiesto de activos
 --out <ruta>        Archivo SQL de salida
+--require-full      Falla si falta algún día para cualquier activo
 -h, --help          Ayuda
 ```
 
@@ -184,8 +222,8 @@ Si Yahoo devuelve un cierre histórico sin indicar la hora exacta de esa sesión
   `ON CONFLICT (shared_asset_id, price_date) DO NOTHING`, por lo
   que se puede ejecutar varias veces sin duplicar filas.
 - Usa `gen_random_uuid()` para los identificadores.
-- Guarda cada muestra de las `00:00 UTC` en `close` como referencia provisional para el día anterior. Conserva la marca temporal original y la fuente `SEED_<PROVEEDOR>_<DIVISA>`.
-- No reemplaza una fila ya existente. Los cierres que obtenga el backend pueden reemplazar las muestras importadas.
+- Los SQL nuevos guardan la fecha de mercado, el instante de disponibilidad y la calidad. El seed histórico incluido conserva sus muestras provisionales; no se ha reescrito.
+- El importador no reemplaza filas existentes. El backend puede mejorar las muestras importadas cuando consigue un cierre de mayor calidad.
 - Tras importar, el botón **Actualizar datos de mercado** descarga desde la
   última entrada guardada de cada serie hasta la fecha actual; no hace falta
   indicar fechas.
@@ -272,12 +310,14 @@ Generación del 2026-11-04:
 - El seed de criptos no incluye `fx_rates`: la conversión `LOCAL -> USD` se
   resuelve con el seed de tipos de cambio o con los FX que obtiene el refresco
   de market data de la aplicación.
-- La primera vela de una fuente con apertura de subasta anómala (≥2x o ≤0,5x
-  del cierre) usa el cierre del día. Evita valores como el primer precio de
-  MEXC para RAIN (0,0001 frente a 0,0032 de cierre).
-- El precio guardado es la apertura/snapshot de la vela diaria a las 00:00 UTC
-  (o al inicio de la sesión en proveedores bursátiles). No se guarda el OHLC
-  completo.
+- Una vela diaria aporta el cierre cuando ya está disponible. Si falta, se
+  prefiere el cierre ajustado; una muestra ya observada, incluida la apertura
+  de una vela sin cierre disponible, queda como provisional. En CoinGecko
+  la muestra de las `00:00 UTC` corresponde al día que acaba de terminar.
+- Los dos generadores identifican las series sin datos, devuelven un código
+  de error y conservan el SQL y el informe anteriores. Un informe correcto
+  puede incluir huecos (por ejemplo, antes de un listado o durante fines de
+  semana en FX).
 
 ## Añadir o cambiar activos
 
@@ -300,11 +340,10 @@ Edita `crypto-assets.json`. Cada activo tiene esta forma:
 }
 ```
 
-El generador exige `baseCurrency: "USD"` y `currency: "USD"` en cada activo. El
-orden de `sources` expresa preferencia editorial. Las fuentes que estén a
-7 días o menos de la cobertura máxima se consideran primarias; el resto
-rellena únicamente los huecos. Así una fuente casi completa gana a una
-secundaria, pero una fuente deslistada no bloquea a la que sigue viva.
+El generador exige `baseCurrency: "USD"` y `currency: "USD"` en cada activo. La
+selección prioriza calidad y después el instante más reciente. Solo en caso
+de empate se usa la preferencia del manifiesto, favoreciendo las fuentes a
+7 días o menos de la mayor cobertura.
 
 Proveedores soportados:
 

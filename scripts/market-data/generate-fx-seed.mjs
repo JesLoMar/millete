@@ -26,6 +26,7 @@ import {
     renderFxCoverageReport,
     renderFxSeedSql,
     validateFxManifest,
+    fxTradingDates,
 } from './lib/fx-seed-builder.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -56,6 +57,8 @@ Opciones:
   --to YYYY-MM-DD     Fecha final (por defecto ${DEFAULT_TO})
   --manifest <ruta>   Manifiesto de pares (por defecto scripts/market-data/fx-pairs.json)
   --out <ruta>        Archivo SQL de salida
+  --require-full      Exige datos para cada par en cada día hábil
+  --closed YYYY-MM-DD Excluye un festivo confirmado (repetible, requiere --require-full)
   -h, --help          Muestra esta ayuda
 `);
 }
@@ -76,6 +79,7 @@ function parseArgs(argv) {
         to: DEFAULT_TO,
         manifest: DEFAULT_MANIFEST,
         out: null,
+        closed: new Set(),
     };
 
     for (let index = 0; index < argv.length; index += 1) {
@@ -93,6 +97,13 @@ function parseArgs(argv) {
         } else if (arg === '--out') {
             args.out = resolve(process.cwd(), nextValue(argv, index + 1, arg));
             index += 1;
+        } else if (arg === '--require-full') {
+            args.requireFull = true;
+        } else if (arg === '--closed') {
+            const date = nextValue(argv, ++index, arg);
+            validateDate(date, arg);
+            if (args.closed.has(date)) throw new Error(`Fecha --closed repetida: ${date}`);
+            args.closed.add(date);
         } else if (arg === '--help' || arg === '-h') {
             printHelp();
             process.exit(0);
@@ -108,23 +119,30 @@ function parseArgs(argv) {
         throw new Error('--from no puede ser posterior a --to');
     }
 
+    for (const date of args.closed) {
+        if (!args.requireFull || date < args.from || date > args.to || !fxTradingDates(date, date).length) {
+            throw new Error(`--closed requiere un día hábil dentro del rango con --require-full: ${date}`);
+        }
+    }
+
     return args;
 }
 
-function mergePairRates(pair, fetchedSources) {
+function mergePairRates(fetchedSources, closed) {
     const byDate = new Map();
 
     for (const entry of fetchedSources) {
         const source = fxSourceLabel(entry.source.provider);
 
         for (const row of entry.rows) {
-            if (byDate.has(row.date) || !Number.isFinite(row.open) || row.open <= 0) {
+            if (closed.has(row.date) || byDate.has(row.date) || !Number.isFinite(row.price) || row.price <= 0) {
                 continue;
             }
 
             byDate.set(row.date, {
                 date: row.date,
-                rate: row.open,
+                timestamp: row.timestamp,
+                rate: row.price,
                 source,
             });
         }
@@ -151,6 +169,7 @@ async function main() {
 
     const range = { from: args.from, to: args.to };
     const totalDays = daysBetween(range.from, range.to);
+    const expected = args.requireFull ? fxTradingDates(range.from, range.to, args.closed) : null;
     const outPath = args.out
         ?? resolve(__dirname, 'seeds', `fx-rates-${range.from}_${range.to}.sql`);
     const reportPath = outPath.replace(/\.sql$/i, '') + '-coverage.md';
@@ -170,7 +189,7 @@ async function main() {
             const description = providerDescription(source);
 
             try {
-                const rows = await fetchSource(source, range);
+                const rows = await fetchSource({ ...source, fx: true }, range);
                 fetchedSources.push({ source, rows });
                 console.log(
                     `  ${label.padEnd(7)} ${description.padEnd(16)} `
@@ -191,7 +210,7 @@ async function main() {
             }
         }
 
-        const merged = mergePairRates(pair, fetchedSources);
+        const merged = mergePairRates(fetchedSources, args.closed);
         results.push({ pair, ...merged });
 
         const sources = Object.entries(merged.sourceCounts)
@@ -206,6 +225,28 @@ async function main() {
         console.log('');
     }
 
+    const empty = expected?.length === 0 ? [] : results.filter((result) => result.rows.length === 0);
+    const coversExpected = (rows) => {
+        const present = new Set(rows.map(({ date }) => date));
+        return expected ? expected.every((date) => present.has(date)) : rows.length === totalDays;
+    };
+    const gaps = [];
+    for (const { pair, rows } of results) {
+        const present = new Set(rows.map(({ date }) => date));
+        const missing = expected?.filter((date) => !present.has(date)) ?? [];
+        if (missing.length) gaps.push(`${pairLabel(pair)}: ${missing.join(', ')}`);
+    }
+    if (empty.length > 0) {
+        console.error(`ERROR: sin tipos de cambio para ${empty.map((result) => pairLabel(result.pair)).join(', ')}`);
+    }
+    if (gaps.length > 0) {
+        console.error(`ERROR: faltan tipos de cambio para ${gaps.join('; ')}`);
+    }
+    if (empty.length > 0 || gaps.length > 0) {
+        process.exitCode = 1;
+        return;
+    }
+
     const fetchedAt = `${range.to}T00:00:00Z`;
     const sql = renderFxSeedSql({
         pairs: manifest.pairs,
@@ -218,6 +259,7 @@ async function main() {
         pairs: manifest.pairs,
         range,
         results,
+        expectedDates: expected ?? undefined,
     });
 
     await mkdir(dirname(outPath), { recursive: true });
@@ -225,9 +267,8 @@ async function main() {
     await writeFile(reportPath, report, 'utf8');
 
     const totalRows = results.reduce((sum, result) => sum + result.rows.length, 0);
-    const complete = results.filter((result) => result.rows.length === totalDays).length;
+    const complete = results.filter((result) => coversExpected(result.rows)).length;
     const partial = results.length - complete;
-    const empty = results.filter((result) => result.rows.length === 0);
 
     console.log('Resumen');
     console.log('-------');
@@ -237,12 +278,6 @@ async function main() {
     console.log(`Cobertura parcial: ${partial}`);
     console.log(`SQL: ${outPath}`);
     console.log(`Informe: ${reportPath}`);
-
-    if (empty.length > 0) {
-        console.error('');
-        console.error(`ERROR: sin tipos de cambio para ${empty.map((result) => pairLabel(result.pair)).join(', ')}`);
-        process.exitCode = 1;
-    }
 
     if (partial > 0) {
         console.log('');

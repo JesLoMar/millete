@@ -23,6 +23,7 @@ services:
 
       # Used by init-app-user.sh
       APP_DB_PASSWORD: ${DATABASE_PASSWORD}
+      MILLETE_SEED_ON_INIT: "true"
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -136,6 +137,26 @@ services:
         max-size: "10m"
         max-file: "3"
 
+
+  market-seed:
+    build: *postgres-build
+    restart: "on-failure:3"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    entrypoint: ["sh", "/market-seed/bootstrap.sh"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${DATABASE_NAME}
+      PGUSER: ${DATABASE_USER:-millete_app}
+      PGPASSWORD: ${DATABASE_PASSWORD}
+    volumes:
+      - ./scripts/market-data/bootstrap-market-seed.sh:/market-seed/bootstrap.sh:ro
+      - ./scripts/market-data/seeds:/market-seed/seeds:ro
+    networks:
+      - millete-network
 
   # =============================================
   # 3. FRONTEND (REACT + VITE + PNPM + NGINX)

@@ -6,7 +6,7 @@
  * SQL y el informe de cobertura.
  */
 
-import { sourceLabel } from './providers.mjs';
+import { comparePricePriority, sourceLabel } from './providers.mjs';
 
 const DAY_MS = 86_400_000;
 
@@ -49,15 +49,15 @@ export function validateDate(value, label) {
     }
 }
 
-function convertToAssetCurrency(row, source, asset) {
+function convertToAssetCurrency(price, source, asset) {
     if (source.quoteCurrency === asset.currency) {
-        return row.open;
+        return price;
     }
 
     // USDT se considera 1:1 con USD. Es la convención habitual para precios
     // históricos de cripto y evita introducir un FX adicional en el seed.
     if (asset.currency === 'USD' && source.quoteCurrency === 'USDT') {
-        return row.open;
+        return price;
     }
 
     return null;
@@ -105,25 +105,8 @@ export function mergeAssetPrices(asset, fetchedSources) {
     const conversionFailures = [];
 
     for (const entry of ordered) {
-        for (const [rowIndex, row] of entry.rows.entries()) {
-            if (byDate.has(row.date)) {
-                continue;
-            }
-
-            // La primera vela de un activo recién listado suele abrir en el
-            // precio de subasta (a veces 10-30 veces por debajo del mercado).
-            // En ese caso usamos el cierre del día, que ya refleja el precio
-            // de mercado consolidado.
-            const isExtremeFirstCandle = rowIndex === 0
-                && Number.isFinite(row.close)
-                && row.close > 0
-                && (row.close / row.open >= 2 || row.close / row.open <= 0.5);
-            const effectiveOpen = isExtremeFirstCandle ? row.close : row.open;
-            const price = convertToAssetCurrency(
-                { ...row, open: effectiveOpen },
-                entry.source,
-                asset,
-            );
+        for (const row of entry.rows) {
+            const price = convertToAssetCurrency(row.price, entry.source, asset);
 
             if (!Number.isFinite(price) || price <= 0) {
                 conversionFailures.push({
@@ -135,11 +118,10 @@ export function mergeAssetPrices(asset, fetchedSources) {
                 continue;
             }
 
-            byDate.set(row.date, {
-                date: row.date,
-                price,
-                source: entry.label,
-            });
+            const current = byDate.get(row.date);
+            if (!current || comparePricePriority(row, current) > 0) {
+                byDate.set(row.date, { ...row, price, source: entry.label });
+            }
         }
     }
 
@@ -203,12 +185,9 @@ function renderAssetInsert(asset, fetchedAt) {
 function renderPriceInsert(result, fetchedAt) {
     const { asset, rows } = result;
     const valueRows = rows.map((row, index) => {
-        const timestamp = `${row.date}T00:00:00Z`;
-        const timestampSql = index === 0
-            ? `${sqlLiteral(timestamp)}::timestamptz`
-            : sqlLiteral(timestamp);
-
-        return `        (${timestampSql}, ${formatPrice(row.price)}, ${sqlLiteral(row.source)})${index === rows.length - 1 ? '' : ','}`;
+        const dateSql = sqlLiteral(row.date) + (index === 0 ? '::date' : '');
+        const timestampSql = sqlLiteral(new Date(row.timestamp).toISOString()) + (index === 0 ? '::timestamptz' : '');
+        return `        (${dateSql}, ${timestampSql}, ${formatPrice(row.price)}, ${row.quality}, ${sqlLiteral(row.source)})${index === rows.length - 1 ? '' : ','}`;
     });
 
     return [
@@ -227,17 +206,17 @@ function renderPriceInsert(result, fetchedAt) {
         'SELECT',
         '    gen_random_uuid(),',
         '    sa.id,',
-        "    CAST(v.price_timestamp AT TIME ZONE 'UTC' AS date) - 1,",
+        '    v.price_date,',
         '    v.price_timestamp,',
         '    v.close,',
-        '    1,',
+        '    v.price_quality,',
         `    ${sqlLiteral(asset.currency)},`,
         '    v.source,',
         `    ${sqlLiteral(fetchedAt)}::timestamptz`,
         'FROM shared_assets sa',
         'CROSS JOIN (VALUES',
         ...valueRows,
-        ') AS v(price_timestamp, close, source)',
+        ') AS v(price_date, price_timestamp, close, price_quality, source)',
         `WHERE sa.stable_catalog_id = ${sqlLiteral(asset.stableCatalogId)}`,
         `  AND sa.currency = ${sqlLiteral(asset.currency)}`,
         'ON CONFLICT (shared_asset_id, price_date) DO NOTHING;',
@@ -261,7 +240,7 @@ export function renderSeedSql({ manifest, range, results, fetchedAt, generatedBy
         '--   * Idempotente: se puede ejecutar varias veces sin duplicar precios.',
         '--   * No modifica activos existentes (ON CONFLICT stable_catalog_id DO NOTHING).',
         '--   * Solo inserta precios si el activo existente está en la misma divisa.',
-        '--   * El snapshot de las 00:00 UTC se usa como referencia provisional del día anterior.',
+        '--   * Prioridad: cierre real, cierre ajustado, muestra intradía. Se conserva el instante disponible.',
         '--   * Las semillas no sustituyen un precio existente del mismo activo y día.',
         '--',
         '-- Importación recomendada:',

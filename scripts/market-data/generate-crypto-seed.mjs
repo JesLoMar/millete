@@ -52,6 +52,7 @@ Opciones:
   --to YYYY-MM-DD     Fecha final (por defecto ${DEFAULT_TO})
   --manifest <ruta>   Manifiesto de activos (por defecto scripts/market-data/crypto-assets.json)
   --out <ruta>        Archivo SQL de salida
+  --require-full      Falla si falta algún día para cualquier activo
   -h, --help          Muestra esta ayuda
 
 Variables de entorno:
@@ -93,6 +94,8 @@ function parseArgs(argv) {
         } else if (arg === '--out') {
             args.out = resolve(process.cwd(), nextValue(argv, index + 1, arg));
             index += 1;
+        } else if (arg === '--require-full') {
+            args.requireFull = true;
         } else if (arg === '--help' || arg === '-h') {
             printHelp();
             process.exit(0);
@@ -258,6 +261,25 @@ async function main() {
         console.log('');
     }
 
+    const empty = results.filter((result) => result.rows.length === 0);
+    const gaps = args.requireFull
+        ? results.filter((result) => result.rows.length > 0 && result.rows.length < totalDays)
+        : [];
+    const conversionFailures = results.reduce((sum, result) => sum + result.conversionFailures.length, 0);
+    if (empty.length > 0) {
+        console.error(`ERROR: sin precios para ${empty.map((result) => result.asset.symbol).join(', ')}`);
+    }
+    if (conversionFailures > 0) {
+        console.error(`ERROR: ${conversionFailures} precios no se pudieron convertir a la divisa del activo.`);
+    }
+    if (gaps.length > 0) {
+        console.error(`ERROR: faltan días para ${gaps.map(({ asset, rows }) => `${asset.symbol} (${rows.length}/${totalDays})`).join(', ')}`);
+    }
+    if (empty.length > 0 || gaps.length > 0 || conversionFailures > 0) {
+        process.exitCode = 1;
+        return;
+    }
+
     const fetchedAt = `${range.to}T00:00:00Z`;
     const sql = renderSeedSql({
         manifest,
@@ -275,11 +297,6 @@ async function main() {
     const totalRows = results.reduce((sum, result) => sum + result.rows.length, 0);
     const complete = results.filter((result) => result.rows.length === totalDays).length;
     const partial = results.length - complete;
-    const empty = results.filter((result) => result.rows.length === 0);
-    const conversionFailures = results.reduce(
-        (sum, result) => sum + result.conversionFailures.length,
-        0,
-    );
 
     console.log('Resumen');
     console.log('-------');
@@ -289,21 +306,6 @@ async function main() {
     console.log(`Cobertura parcial: ${partial}`);
     console.log(`SQL: ${outPath}`);
     console.log(`Informe: ${reportPath}`);
-
-    if (empty.length > 0) {
-        console.error('');
-        console.error(`ERROR: sin precios para ${empty.map((result) => result.asset.symbol).join(', ')}`);
-        process.exitCode = 1;
-    }
-
-    if (conversionFailures > 0) {
-        console.error('');
-        console.error(
-            `ERROR: ${conversionFailures} precios no se pudieron convertir a la divisa del activo. `
-            + 'Revisa el informe de cobertura.',
-        );
-        process.exitCode = 1;
-    }
 
     if (partial > 0) {
         console.log('');

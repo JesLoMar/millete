@@ -79,19 +79,18 @@ case "$1" in
         ;;
     restore)
         echo "Stopping backend to release active database connections..."
-        docker compose stop backend
+        docker compose stop backend || exit $?
         echo ""
         docker compose run --rm -it db-backup sh /restore.sh
         RESTORE_EXIT=$?
         echo ""
-        if [ $RESTORE_EXIT -eq 0 ]; then
-            echo "Restoration successful. Starting backend..."
-            docker compose start backend
-        else
-            echo "ERROR: Restoration failed (exit code: $RESTORE_EXIT)."
-            echo "Starting backend anyway to resume service..."
-            docker compose start backend
-        fi
+        case "$RESTORE_EXIT" in
+            0) echo "Restoration successful. Starting backend..." ;;
+            20) echo "Restoration cancelled. Starting backend..." ;;
+            *) echo "ERROR: Restoration failed (exit code: $RESTORE_EXIT). Starting backend..." >&2 ;;
+        esac
+        docker compose start backend || exit $?
+        case "$RESTORE_EXIT" in 0|20) ;; *) exit "$RESTORE_EXIT" ;; esac
         ;;
     init)
         echo "Initializing production environment..."
