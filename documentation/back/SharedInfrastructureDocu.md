@@ -4,7 +4,7 @@ El paquete `shared` centraliza seguridad HTTP, excepciones comunes, paginación 
 
 ## Seguridad HTTP
 
-La API es stateless. Solo `POST /api/v1/auth/register`, `POST /api/v1/auth/login` y las peticiones `OPTIONS` son públicas. El JWT se extrae de la cookie configurada (por defecto `__Host-ms_token`), no del encabezado Bearer. El filtro valida firma/expiración y comprueba en cada petición que el `sessionId` del token corresponda a una sesión activa; los tokens sin identidad de sesión o de sesión revocada no autentican. Véase [`JwtAuthenticationFilter.java`](../../backend/src/main/java/com/puntomartinez/millete/shared/infrastructure/config/filter/JwtAuthenticationFilter.java).
+La API es stateless. Son públicos `GET /api/v1/health`, `POST /api/v1/auth/register`, `POST /api/v1/auth/login` y las peticiones `OPTIONS`. El JWT se extrae de la cookie configurada (por defecto `__Host-ms_token`), no del encabezado Bearer. El filtro valida firma/expiración y comprueba en cada petición autenticada que el `sessionId` del token corresponda a una sesión activa; los tokens sin identidad de sesión o de sesión revocada no autentican. Véase [`JwtAuthenticationFilter.java`](../../backend/src/main/java/com/puntomartinez/millete/shared/infrastructure/config/filter/JwtAuthenticationFilter.java).
 
 ### Login: IP y proxies de confianza
 

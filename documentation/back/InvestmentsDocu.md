@@ -59,6 +59,8 @@ La cabecera `Idempotency-Key` es requerida en las altas anteriores. La referenci
 
 Un holding activo representa un punto inicial con historia incompleta, no una operación normal del ledger. Solo puede haber uno activo por activo; sus actividades no pueden coexistir en o antes de `snapshotAt`. La reconstrucción genera lote inicial. La posición resultante puede tener `historyIncomplete=true` (también expuesto en lotes cerrados), por lo que no representa un historial completo anterior al snapshot.
 
+`POST /user-assets` admite `openingPosition` opcional con `quantity` positiva y `acquisitionCost` no negativo. Si se envía, el activo propio, su precio inicial y el holding se guardan juntos. No se crea una actividad ni se modifica el efectivo.
+
 ## Replay, orden, FIFO y caja
 
 El replay ordena actividades por `occurredAt`, `orderingKey` e ID. Holdings activos se incorporan como lotes iniciales. BUY añade lote y, desde el tracking, descuenta efectivo de liquidación; SELL consume lotes FIFO (fecha de adquisición, orden, ID) y acredita liquidación. Dividendos pueden acreditar caja o crear lote de unidades con coste cero; SPLIT ajusta lotes abiertos; DEPOSIT/WITHDRAW/OPENING_CASH y EXCHANGE afectan efectivo cuando su fecha está dentro del período de tracking. Actividades anteriores al tracking aún reconstruyen lotes, pero no caja.
@@ -84,7 +86,7 @@ Errores tipados del replay incluyen `POSITION_REQUIRED`, `POSITION_NEGATIVE`, `I
 
 `asOf`, `from` y `to` son obligatorios en las operaciones correspondientes; los casos de uso de intervalo rechazan `from > to`. Para cada posición el servicio reproduce actividades/holdings no posteriores al instante; selecciona el precio más reciente no posterior al `asOf`, exige coincidencia de moneda con el activo y convierte mediante FX directo o inverso. El precio de `SHARED` proviene de `asset_prices`, el de `USER` de `user_asset_prices`.
 
-Sin precio aplicable, precio de valoración, coincidencia de moneda o FX, una posición se marca `NOT_CALCULABLE` con razón y `marketValue`/`unrealizedGain` nulos. El total en moneda local no incluye valores de posiciones no calculables. El mapa de caja conserva el saldo original por divisa; caja sin conversión no suma al total local y marca el resultado `estimated`. El coste local puede ser nulo si no hay FX. El resultado de posición incluye cantidad, coste local, valor de mercado, ganancia no realizada, moneda local, estado de cálculo, estimación, incompletitud histórica y motivo de indisponibilidad. El precio compartido para valoración es `close`, o `adjustedClose` si `close` es nulo.
+Sin precio aplicable, precio de valoración, coincidencia de moneda o FX, una posición se marca `NOT_CALCULABLE` con razón y `marketValue`/`unrealizedGain` nulos. El total en moneda local no incluye valores de posiciones no calculables. El mapa de caja conserva el saldo original por divisa; caja sin conversión no suma al total local y marca el resultado `estimated`. El coste local puede ser nulo si no hay FX. El resultado de posición incluye cantidad, coste local, valor de mercado, ganancia no realizada, moneda local, estado de cálculo, estimación, incompletitud histórica y motivo de indisponibilidad. Para activos compartidos se valora con el único `close` almacenado en el registro aplicable.
 
 ## Market data
 
@@ -92,11 +94,11 @@ Sin precio aplicable, precio de valoración, coincidencia de moneda o FX, una po
 
 El servicio programa precios globales, no por usuario. El scheduler predeterminado espera 60 s y se repite cada 21 600 000 ms; su `to` se toma de `TimeProvider` y toma la última marca temporal guardada como inicio de la serie, con recuperación acotada por petición. Si el proveedor falla, el scheduler registra la excepción. El servicio de refresco configura proveedores y límites; sus adapters están bajo `investments/infrastructure/out/marketdata`. La selección actual del composite admite Yahoo para `STOCK`/`ETF` y FX, CoinGecko para `CRYPTO` cuando está configurado; Finnhub no anuncia soporte al composite. La clave/mapa CoinGecko se configuran externamente mediante `COINGECKO_API_KEY` y `COINGECKO_ID_MAP`.
 
-Precio `asset_prices` incluye OHLC, adjusted close opcional, volumen, moneda, fuente, timestamp y fecha de obtención; FX contiene base, cotizada, tasa, fuente y timestamps. La consulta de valoración usa `close`, o `adjustedClose` cuando close es nulo. Las series se consultan al último instante no posterior a la fecha pedida.
+`asset_prices` guarda un valor `close` por activo y día de mercado. Tiene prioridad el cierre real (`CLOSE`), seguido del ajustado (`ADJUSTED_CLOSE`) y de la muestra intradía (`INTRADAY`). La API devuelve `priceDate`, `timestamp`, `close`, `quality`, moneda, fuente y fecha de obtención, además de los identificadores. La valoración histórica no usa un registro cuyo `timestamp` sea posterior al instante consultado. FX contiene moneda base, cotizada, tasa, fuente y marcas temporales.
 
 ## Estado de salud y tareas programadas
 
-`GET /health` ejecuta `InvestmentHealthService.check` y responde `{checkedAt, issues}`; issue incluye `code`, `resourceId`, `severity`, `message`. La comprobación también reconcilia notificaciones. Comprueba tracking y moneda local, referencias a activos, sector, replay, disponibilidad/antigüedad/moneda de precio y FX, caja negativa y transferencias enlazadas.
+`GET /api/v1/investments/health` ejecuta `InvestmentHealthService.check` y responde `{checkedAt, issues}`; cada incidencia incluye `code`, `resourceId`, `severity` y `message`. La comprobación también reconcilia notificaciones. Comprueba tracking y moneda local, referencias a activos, sector, replay, disponibilidad/antigüedad/moneda de precio y FX, caja negativa y transferencias enlazadas. No es el endpoint general de salud del backend.
 
 El scheduler predeterminado inicia después de 120 s y repite cada 21 600 000 ms. Recorre usuarios devueltos por `InvestmentHealthTargetPort`; errores individuales se registran y no detienen el recorrido restante. La antigüedad máxima de datos usa `app.investments.market-data.max-age` (por defecto `PT72H`). El scheduler de market data usa `app.investments.market-data.refresh-interval-ms`, `initial-delay-ms` y `currency-pairs`; las parejas se separan por coma.
 

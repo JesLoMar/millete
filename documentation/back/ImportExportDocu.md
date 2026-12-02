@@ -11,7 +11,7 @@ Base `/api/v1/data`:
 | `GET /export` | Snapshot JSON descargable `millete_export.json`; cabeceras `X-Export-Version` y `X-Export-Date` |
 | `GET /export/zip` | ZIP con exportación tabular |
 | `GET /export/csv/{entityType}` | CSV del tipo admitido por el servicio |
-| `GET /export/pdf?period=1m` | Informe PDF; los códigos válidos se definen en `PeriodType` |
+| `GET /export/pdf?period=1m` | Informe PDF. `period` admite `1m`, `3m`, `6m` y `1y`; si se omite, usa `1m`. |
 
 La exportación JSON es la representación de `UserDataSnapshot`; no es el inventario histórico antiguo de entidades CRUD.
 

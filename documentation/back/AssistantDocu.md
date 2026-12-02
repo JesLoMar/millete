@@ -1,8 +1,10 @@
 # Asistente de interpretación
 
-El módulo expone una ruta para interpretar texto proporcionado por el usuario. Controlador: [`AssistantController.java`](../../backend/src/main/java/com/puntomartinez/millete/assistant/infrastructure/in/controller/AssistantController.java).
+El módulo permite consultar si el asistente está disponible e interpretar texto proporcionado por el usuario. Ambas rutas requieren autenticación. Controlador: [`AssistantController.java`](../../backend/src/main/java/com/puntomartinez/millete/assistant/infrastructure/in/controller/AssistantController.java).
 
 ## API
+
+`GET /api/v1/assistant/availability` responde `200` con `{ "available": true }` o `{ "available": false }` y `Cache-Control: no-store`. Devuelve `true` si la IA está habilitada y el cliente de Verdict informa que está listo.
 
 `POST /api/v1/assistant/interpret` recibe `InterpretUserInputRequestDTO` con texto `input` y responde `InterpretationResponseDTO`. La identidad de usuario se toma del principal `JwtUser`; no se acepta un identificador de usuario del cuerpo.
 

@@ -22,11 +22,13 @@ Esta carpeta documenta el backend en su estado actual. Los contratos HTTP y las 
 
 ## Configuración y ejecución
 
-La aplicación se construye con Spring Boot **4.0.6** y Java **25**; la versión del proyecto es **0.2.0**. La configuración común está en [`application.yml`](../../backend/src/main/resources/application.yml). No existe un `application-prod.yml`: el despliegue obtiene configuración por variables de entorno en [`docker-compose.yml`](../../docker-compose.yml). Los nombres de variables y sus valores efectivos deben verificarse en esos archivos y en el entorno; esta guía no reproduce valores privados.
+La aplicación se construye con Spring Boot **4.0.10** y Java **25**, según [`pom.xml`](../../backend/pom.xml); la versión del proyecto es **0.2.0**. La configuración común está en [`application.yml`](../../backend/src/main/resources/application.yml). No existe un `application-prod.yml`: el despliegue obtiene configuración por variables de entorno en [`docker-compose.yml`](../../docker-compose.yml). Los nombres de variables y sus valores efectivos deben verificarse en esos archivos y en el entorno; esta guía no reproduce valores privados.
 
 Propiedades importantes incluyen `spring.datasource.*`, `spring.jpa.hibernate.ddl-auto` y `spring.flyway.*`. Hibernate valida el esquema y Flyway aplica migraciones. Los límites de multipart están configurados en Spring y la importación aplica además su propia validación. No se asume que los valores locales sean aptos para producción.
 
-Para compilar el backend en este repositorio se utiliza Maven del sistema: `mvn "-Dmaven.test.skip=true" package`. Las pruebas no se saltan por defecto de esta forma en `mvn test`; la compilación actual de pruebas tiene referencias a tipos de inversión retirados. Este es un límite observado en el árbol de código, no el resultado de una ejecución en esta tarea.
+Utiliza Maven del sistema: `mvn test` para las pruebas y `mvn "-Dmaven.test.skip=true" package` para empaquetar sin compilar ni ejecutar las pruebas.
+
+El backend expone `GET /api/v1/health` (204 sin cuerpo); no es un chequeo de PostgreSQL. El healthcheck de Compose apunta a `/actuator/health`, pero el backend no incluye Actuator. Ese estado de Compose no confirma si la API funciona.
 
 ## Límites del documento
 

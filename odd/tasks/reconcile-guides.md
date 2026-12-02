@@ -1,6 +1,6 @@
 # Reconcile guides with the implementation
 Objective: retire completed ODD logs and reconcile the existing guides; branch: `docs/reconcile-guides`.
-Delivery: local work units only; structural and source checks, then repository build checks. The archival deletions exceed the advisory 400-line budget; no pull request is in scope.
+Delivery: local work units only (`exception-ok`); structural and source checks, then repository build checks. Forecast: about 450 authored lines, including 188 archival deletions; no pull request is in scope.
 
 ## Specs
 
@@ -11,8 +11,8 @@ Delivery: local work units only; structural and source checks, then repository b
 
 ## Tasks
 
-- [x] T1 | S1–S2 | inline | Retired five integrated logs and created `MAINTAINER-NOTES.md`; group-goal runtime proof remains pending.
-- [ ] T2 | S3–S4 | read-only mapping then inline edits | Reconcile backend guides.
+- [x] T1 | S1–S2 | inline | Retired five integrated logs and created `MAINTAINER-NOTES.md`; group-goal runtime proof remains pending. Commit `ebdc0d2`.
+- [x] T2 | S3–S4 | read-only mapping then inline edits | Checked 14 backend guides, updated eight; 72 local links resolved.
 - [ ] T3 | S3–S4 | read-only mapping then inline edits | Reconcile frontend guides and run final checks.
 
 ## Log
@@ -22,3 +22,5 @@ L1 — Quiero que revises toda la documentación tuya de los odds que has ido ge
 L2 — Baseline `ebc658d`; preserve pre-existing unstaged deletions of `REVISION` and `scripts/tests/web-session-smoke.py`. Passive documentation only; deterministic behavioral RED is not applicable.
 
 L3 — The audit, previous guide refresh and opening positions are ancestors of the baseline. The daily close and session cleanup shipped via `ebc658d`; their matching product trees confirm integration despite stale task boxes. Group-goal reset shipped in `844c4f2`, but its log explicitly leaves user Docker proof pending and remains in place.
+
+L4 — Backend corrections cover framework/test commands, health routes, assistant availability, dashboard grouping, PDF period default, daily market prices, optional opening positions, and cookie/register defaults. The backend mapper's tentative statements about Spring Boot, price columns, history and PDF were checked against current source.
