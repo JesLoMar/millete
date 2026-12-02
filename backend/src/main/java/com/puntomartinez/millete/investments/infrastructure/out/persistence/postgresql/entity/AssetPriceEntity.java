@@ -10,6 +10,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
@@ -28,23 +29,14 @@ public class AssetPriceEntity {
     @Column(name = "price_timestamp", nullable = false)
     private Instant timestamp;
 
-    @Column(precision = 28, scale = 12)
-    private BigDecimal open;
+    @Column(name = "price_date", nullable = false)
+    private LocalDate priceDate;
 
-    @Column(precision = 28, scale = 12)
-    private BigDecimal high;
-
-    @Column(precision = 28, scale = 12)
-    private BigDecimal low;
-
-    @Column(precision = 28, scale = 12)
+    @Column(nullable = false, precision = 28, scale = 12)
     private BigDecimal close;
 
-    @Column(name = "adjusted_close", precision = 28, scale = 12)
-    private BigDecimal adjustedClose;
-
-    @Column(precision = 32, scale = 12)
-    private BigDecimal volume;
+    @Column(name = "price_quality", nullable = false)
+    private int quality;
 
     @Column(nullable = false, length = 3)
     private String currency;

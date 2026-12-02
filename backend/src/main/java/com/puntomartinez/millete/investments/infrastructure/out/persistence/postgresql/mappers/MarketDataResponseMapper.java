@@ -18,14 +18,10 @@ public class MarketDataResponseMapper {
         return new MarketDataApiDTOs.AssetPriceResponseDTO(
                 price.id(),
                 price.sharedAssetId(),
+                price.priceDate(),
                 price.timestamp(),
-                price.open(),
-                price.high(),
-                price.low(),
                 price.close(),
-                price.adjustedClose(),
-                price.valuationPrice(),
-                price.volume(),
+                price.quality(),
                 price.currency().value(),
                 price.source(),
                 price.fetchedAt()

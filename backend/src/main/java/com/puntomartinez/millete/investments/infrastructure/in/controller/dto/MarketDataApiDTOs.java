@@ -1,11 +1,13 @@
 package com.puntomartinez.millete.investments.infrastructure.in.controller.dto;
 
+import com.puntomartinez.millete.investments.domain.model.AssetPrice;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -23,14 +25,10 @@ public final class MarketDataApiDTOs {
     public record AssetPriceResponseDTO(
             UUID id,
             UUID sharedAssetId,
+            LocalDate priceDate,
             Instant timestamp,
-            BigDecimal open,
-            BigDecimal high,
-            BigDecimal low,
             BigDecimal close,
-            BigDecimal adjustedClose,
-            BigDecimal valuationPrice,
-            BigDecimal volume,
+            AssetPrice.Quality quality,
             String currency,
             String source,
             Instant fetchedAt

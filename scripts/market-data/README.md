@@ -160,6 +160,19 @@ Si la base ya tiene criptos en EUR de una versión anterior del seed, el
 módulo nuevo, lo esperado es borrar esos activos de prueba (y sus precios) y
 volver a importar.
 
+## Cómo se elige el precio diario
+
+Para los precios, el cierre real tendrá prioridad. Si no está disponible, usaremos el cierre ajustado o una muestra intradía, pero guardaremos un solo valor de precio. Estoy comprobando cómo distingue cada proveedor esos casos para que un dato provisional no sobrescriba un cierre real.
+
+| Activo | Referencia de cierre | Si no está disponible |
+|---|---|---|
+| Cripto | Muestra de CoinGecko en el cambio de día a las `00:00 UTC`, atribuida al día que termina. | Última muestra del día a la hora solicitada o antes. |
+| Acciones y ETF | Cierre de la vela diaria de Yahoo Finance, con la hora de cierre de la sesión cuando Yahoo la indica para esa fecha. | Cierre ajustado si falta el cierre normal; en su defecto, última vela horaria disponible. |
+
+Si Yahoo devuelve un cierre histórico sin indicar la hora exacta de esa sesión, se toma como disponible a las `00:00` del día siguiente en la zona del mercado. Esta hora es un límite conservador, no la hora real de cierre: evita usar ese precio en una valoración anterior. Los tipos de cambio y los precios introducidos manualmente siguen sus flujos propios.
+
+`asset_prices` guarda una fila por activo y fecha de mercado. `close` contiene el importe; `price_quality` distingue un cierre, un cierre ajustado y una muestra provisional. La actualización prioriza la calidad antes que la hora, por lo que un dato provisional posterior no desplaza un cierre existente.
+
 ## Qué hace el SQL
 
 - Abre una transacción (`BEGIN`/`COMMIT`).
@@ -168,15 +181,11 @@ volver a importar.
 - Inserta los 50 `shared_assets` que falten, con
   `ON CONFLICT (stable_catalog_id) DO NOTHING`.
 - Inserta los precios con
-  `ON CONFLICT (shared_asset_id, price_timestamp, source) DO NOTHING`, por lo
+  `ON CONFLICT (shared_asset_id, price_date) DO NOTHING`, por lo
   que se puede ejecutar varias veces sin duplicar filas.
 - Usa `gen_random_uuid()` para los identificadores.
-- Guarda el precio en `close` y deja `open`, `high`, `low`, `volume` y
-  `adjusted_close` a `NULL`; el backend usa `close` para valorar.
-- Etiqueta las fuentes como `SEED_<PROVEEDOR>_<DIVISA>` para no pisar los
-  precios vivos de la aplicación.
-- Fija `fetched_at` al final del rango (`2026-11-04T00:00:00Z`) para que una
-  actualización viva posterior tenga prioridad.
+- Guarda cada muestra de las `00:00 UTC` en `close` como referencia provisional para el día anterior. Conserva la marca temporal original y la fuente `SEED_<PROVEEDOR>_<DIVISA>`.
+- No reemplaza una fila ya existente. Los cierres que obtenga el backend pueden reemplazar las muestras importadas.
 - Tras importar, el botón **Actualizar datos de mercado** descarga desde la
   última entrada guardada de cada serie hasta la fecha actual; no hace falta
   indicar fechas.
@@ -328,9 +337,7 @@ reutilizarlo:
    backend necesita `fx_rates` para valorar. El seed de acciones deberá
    insertar tipos de cambio diarios o documentar que hay que ejecutar una
    actualización de mercado después de importar.
-5. Para acciones, valorar usar `adjusted_close` si se quieren series ajustadas
-   por splits y dividendos. El backend usa `close` primero y `adjusted_close`
-   como fallback (`AssetPrice.valuationPrice()`).
+5. Para acciones, usar el cierre normal. Si solo hay un cierre ajustado, guardarlo en `close` e identificar su calidad como `ADJUSTED_CLOSE`.
 
 ## Mantenimiento
 

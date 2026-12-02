@@ -50,13 +50,10 @@ public class AssetPricePostgresAdapter
             repository.upsert(
                     entity.getId(),
                     entity.getSharedAssetId(),
+                    entity.getPriceDate(),
                     entity.getTimestamp(),
-                    entity.getOpen(),
-                    entity.getHigh(),
-                    entity.getLow(),
                     entity.getClose(),
-                    entity.getAdjustedClose(),
-                    entity.getVolume(),
+                    entity.getQuality(),
                     entity.getCurrency(),
                     entity.getSource(),
                     entity.getFetchedAt()

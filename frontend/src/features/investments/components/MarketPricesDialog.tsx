@@ -20,7 +20,6 @@ import {
   TableRow,
 } from '@/shared/components/core/table';
 import { Pagination } from '@/shared/components/Pagination';
-import { formatCurrency, formatNumber } from '@/shared/utils/i18nFormat';
 
 import {
   ASSET_PAGE_SIZE,
@@ -176,14 +175,9 @@ export function MarketPricesDialog({
                           {t('common.date')}
                         </TableHead>
                         <TableHead className="text-right">
-                          {t('assets.prices.close')}
+                          {t('assets.prices.price')}
                         </TableHead>
-                        <TableHead className="text-right">
-                          {t('assets.prices.valuation')}
-                        </TableHead>
-                        <TableHead className="text-right">
-                          {t('assets.prices.volume')}
-                        </TableHead>
+                        <TableHead>{t('assets.prices.quality')}</TableHead>
                         <TableHead>
                           {t('assets.prices.source')}
                         </TableHead>
@@ -193,25 +187,14 @@ export function MarketPricesDialog({
                       {prices.map((price) => (
                         <TableRow key={price.id}>
                           <TableCell className="whitespace-nowrap text-muted-foreground">
-                            {formatDateTime(price.timestamp)}
-                          </TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {price.close == null
-                              ? '—'
-                              : formatPrice(price.close)}
+                            <time dateTime={price.priceDate}>{price.priceDate}</time>
+                            <div className="text-xs">{formatDateTime(price.timestamp)}</div>
                           </TableCell>
                           <TableCell className="text-right font-medium tabular-nums">
-                            {formatCurrency(
-                              price.valuationPrice,
-                              price.currency,
-                            )}
+                            {formatPrice(price.close)} {price.currency}
                           </TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {price.volume == null
-                              ? '—'
-                              : formatNumber(price.volume, {
-                                  maximumFractionDigits: 0,
-                                })}
+                          <TableCell>
+                            {t(`assets.prices.priceQuality.${price.quality}`)}
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline">

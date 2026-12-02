@@ -256,14 +256,10 @@ export interface HealthReport {
 export interface AssetPrice {
   id: string;
   sharedAssetId: string;
+  priceDate: string;
   timestamp: string;
-  open: number | null;
-  high: number | null;
-  low: number | null;
-  close: number | null;
-  adjustedClose: number | null;
-  valuationPrice: number;
-  volume: number | null;
+  close: number;
+  quality: 'CLOSE' | 'ADJUSTED_CLOSE' | 'INTRADAY';
   currency: string;
   source: string;
   fetchedAt: string;

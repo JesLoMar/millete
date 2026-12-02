@@ -16,6 +16,10 @@ public interface AssetPriceEntityMapper {
     )
     AssetPriceEntity toEntity(AssetPrice domain);
 
+    default int toPriority(AssetPrice.Quality quality) {
+        return quality.priority();
+    }
+
     default AssetPrice toDomain(AssetPriceEntity entity) {
         if (entity == null) {
             return null;
@@ -24,13 +28,10 @@ public interface AssetPriceEntityMapper {
         return new AssetPrice(
                 entity.getId(),
                 entity.getSharedAssetId(),
+                entity.getPriceDate(),
                 entity.getTimestamp(),
-                entity.getOpen(),
-                entity.getHigh(),
-                entity.getLow(),
                 entity.getClose(),
-                entity.getAdjustedClose(),
-                entity.getVolume(),
+                AssetPrice.Quality.fromPriority(entity.getQuality()),
                 CurrencyCode.of(entity.getCurrency()),
                 entity.getSource(),
                 entity.getFetchedAt()

@@ -7,6 +7,8 @@ import com.puntomartinez.millete.investments.domain.model.CurrencyCode;
 import com.puntomartinez.millete.investments.domain.model.FxRate;
 import com.puntomartinez.millete.investments.domain.model.SharedAsset;
 import com.puntomartinez.millete.shared.domain.ports.out.TimeProvider;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -15,9 +17,13 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -33,6 +39,7 @@ final class YahooFinanceMarketDataAdapter
         implements MarketDataSourcePort {
 
     private static final String PROVIDER = "YAHOO";
+    private static final Logger log = LoggerFactory.getLogger(YahooFinanceMarketDataAdapter.class);
     private static final String USER_AGENT = "Mozilla/5.0";
     private static final String FX_SYMBOL_SUFFIX = "=X";
 
@@ -150,54 +157,71 @@ final class YahooFinanceMarketDataAdapter
                 continue;
             }
 
-            JsonNode data = chart(
-                    asset.getSymbol().trim(),
-                    from,
-                    to
-            );
-
+            String symbol = asset.getSymbol().trim();
+            JsonNode data = chart(symbol, from, to);
             JsonNode timestamps = data.path("timestamp");
-            JsonNode quote = data
-                    .path("indicators")
-                    .path("quote")
-                    .path(0);
-            JsonNode closes = quote.path("close");
-            JsonNode volumes = quote.path("volume");
-
+            JsonNode metadata = data.path("meta");
+            if (!metadata.path("exchangeTimezoneName").isString()) {
+                continue;
+            }
+            ZoneId zone = ZoneId.of(metadata.path("exchangeTimezoneName").asText());
+            JsonNode regular = metadata.path("currentTradingPeriod").path("regular");
+            Instant regularStart = epochSecond(regular.path("start"));
+            Instant regularEnd = epochSecond(regular.path("end"));
+            LocalDate regularDate = regularStart == null || regularEnd == null
+                    || !regularEnd.isAfter(regularStart)
+                    ? null : LocalDate.ofInstant(regularStart, zone);
+            JsonNode indicators = data.path("indicators");
+            JsonNode closes = indicators.path("quote").path(0).path("close");
+            JsonNode adjusted = indicators.path("adjclose").path(0).path("adjclose");
             Instant fetchedAt = time.now();
+            Instant cutoff = to.isBefore(fetchedAt) ? to : fetchedAt;
+            DailyPriceSelection selection = new DailyPriceSelection();
+            Set<LocalDate> sessionDates = new HashSet<>();
+            if (regularDate != null && !regularStart.isAfter(cutoff) && !regularEnd.isBefore(from)) {
+                sessionDates.add(regularDate);
+            }
 
             for (int index = 0; index < timestamps.size(); index++) {
-                Instant timestamp = Instant.ofEpochSecond(
-                        timestamps.get(index).asLong()
-                );
-
-                if (timestamp.isBefore(from) || timestamp.isAfter(to)) {
+                Instant start = epochSecond(timestamps.get(index));
+                if (start == null || start.isAfter(cutoff)) {
                     continue;
                 }
-
+                LocalDate date = LocalDate.ofInstant(start, zone);
+                boolean exactSession = date.equals(regularDate);
+                // Una vela diaria histórica suele llevar la hora de apertura.
+                // Si no conocemos el cierre de esa sesión, no lo adelantamos.
+                Instant availableAt = exactSession
+                        ? regularEnd : date.plusDays(1).atStartOfDay(zone).toInstant();
+                if (availableAt.isBefore(from)) {
+                    continue;
+                }
+                sessionDates.add(date);
+                if (availableAt.isAfter(cutoff)) {
+                    continue;
+                }
                 BigDecimal close = decimalAt(closes, index);
-
-                if (close == null) {
-                    continue;
+                AssetPrice.Quality quality = AssetPrice.Quality.CLOSE;
+                if (close == null || close.signum() < 0) {
+                    close = decimalAt(adjusted, index);
+                    quality = AssetPrice.Quality.ADJUSTED_CLOSE;
                 }
-
-                result.add(
-                        new AssetPrice(
-                                UUID.randomUUID(),
-                                asset.getId(),
-                                timestamp,
-                                null,
-                                null,
-                                null,
-                                close,
-                                null,
-                                decimalAt(volumes, index),
-                                asset.getCurrency(),
-                                PROVIDER,
-                                fetchedAt
-                        )
-                );
+                addPrice(selection, asset, date, availableAt, close, quality, fetchedAt);
             }
+            sessionDates.removeIf(selection::contains);
+            if (!sessionDates.isEmpty()) {
+                try {
+                    addIntradayPrices(symbol, asset, zone, regularDate, regularEnd, from, cutoff,
+                            fetchedAt, sessionDates, selection);
+                } catch (MarketDataProviderException failure) {
+                    if (Thread.currentThread().isInterrupted()) {
+                        throw failure;
+                    }
+                    log.warn("No se pudieron consultar muestras intradía para {}; se conservan los cierres diarios: {}",
+                            symbol, failure.getMessage());
+                }
+            }
+            result.addAll(selection.prices());
         }
 
         return List.copyOf(result);
@@ -208,12 +232,16 @@ final class YahooFinanceMarketDataAdapter
             Instant from,
             Instant to
     ) {
+        return chart(symbol, from, to, "1d");
+    }
+
+    private JsonNode chart(String symbol, Instant from, Instant to, String interval) {
         URI uri = UriComponentsBuilder
                 .fromUriString(baseUrl)
                 .pathSegment("v8", "finance", "chart", symbol)
                 .queryParam("period1", from.getEpochSecond())
                 .queryParam("period2", to.getEpochSecond())
-                .queryParam("interval", "1d")
+                .queryParam("interval", interval)
                 .build()
                 .encode()
                 .toUri();
@@ -229,6 +257,57 @@ final class YahooFinanceMarketDataAdapter
         }
 
         return chart.path("result").path(0);
+    }
+
+    private void addIntradayPrices(
+            String symbol, SharedAsset asset, ZoneId zone, LocalDate regularDate,
+            Instant regularEnd, Instant from, Instant cutoff, Instant fetchedAt,
+            Set<LocalDate> sessionDates, DailyPriceSelection selection
+    ) {
+        Instant firstDay = sessionDates.stream().min(LocalDate::compareTo).orElseThrow()
+                .atStartOfDay(zone).toInstant();
+        Instant lastDay = sessionDates.stream().max(LocalDate::compareTo).orElseThrow()
+                .plusDays(1).atStartOfDay(zone).toInstant();
+        Instant until = lastDay.isBefore(cutoff) ? lastDay : cutoff;
+        if (!firstDay.isBefore(until)) {
+            return;
+        }
+        JsonNode data = chart(symbol, firstDay, until, "1h");
+        JsonNode stamps = data.path("timestamp");
+        JsonNode closes = data.path("indicators").path("quote").path(0).path("close");
+        for (int index = 0; index < stamps.size(); index++) {
+            Instant barStart = epochSecond(stamps.get(index));
+            if (barStart == null) {
+                continue;
+            }
+            LocalDate date = LocalDate.ofInstant(barStart, zone);
+            if (!sessionDates.contains(date)) {
+                continue;
+            }
+            Instant barEnd = barStart.plus(Duration.ofHours(1));
+            if (date.equals(regularDate) && regularEnd.isBefore(barEnd)) {
+                barEnd = regularEnd;
+            }
+            if (!barEnd.isAfter(barStart) || barEnd.isBefore(from) || barEnd.isAfter(cutoff)) {
+                continue;
+            }
+            addPrice(selection, asset, date, barEnd, decimalAt(closes, index),
+                    AssetPrice.Quality.INTRADAY, fetchedAt);
+        }
+    }
+
+    private void addPrice(
+            DailyPriceSelection selection, SharedAsset asset, LocalDate date, Instant timestamp,
+            BigDecimal close, AssetPrice.Quality quality, Instant fetchedAt
+    ) {
+        if (close != null && close.signum() >= 0) {
+            selection.add(new AssetPrice(UUID.randomUUID(), asset.getId(), date, timestamp,
+                    close, quality, asset.getCurrency(), PROVIDER, fetchedAt));
+        }
+    }
+
+    private Instant epochSecond(JsonNode value) {
+        return value.isNumber() ? Instant.ofEpochSecond(value.asLong()) : null;
     }
 
     private BigDecimal decimalAt(JsonNode values, int index) {

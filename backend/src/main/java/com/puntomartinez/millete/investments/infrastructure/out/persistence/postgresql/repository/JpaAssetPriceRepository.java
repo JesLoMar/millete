@@ -9,8 +9,8 @@ import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -22,10 +22,6 @@ public interface JpaAssetPriceRepository
         FROM AssetPriceEntity p
         WHERE p.sharedAssetId = :sharedAssetId
           AND p.timestamp <= :at
-          AND (
-              p.close IS NOT NULL
-              OR p.adjustedClose IS NOT NULL
-          )
         ORDER BY
             p.timestamp DESC,
             p.fetchedAt DESC,
@@ -48,13 +44,10 @@ public interface JpaAssetPriceRepository
         INSERT INTO asset_prices (
             id,
             shared_asset_id,
+            price_date,
             price_timestamp,
-            open,
-            high,
-            low,
             close,
-            adjusted_close,
-            volume,
+            price_quality,
             currency,
             source,
             fetched_at
@@ -62,42 +55,35 @@ public interface JpaAssetPriceRepository
         VALUES (
             :id,
             :sharedAssetId,
+            :priceDate,
             :timestamp,
-            :open,
-            :high,
-            :low,
             :close,
-            :adjustedClose,
-            :volume,
+            :quality,
             :currency,
             :source,
             :fetchedAt
         )
         ON CONFLICT (
             shared_asset_id,
-            price_timestamp,
-            source
+            price_date
         )
         DO UPDATE SET
-            open = EXCLUDED.open,
-            high = EXCLUDED.high,
-            low = EXCLUDED.low,
+            price_timestamp = EXCLUDED.price_timestamp,
             close = EXCLUDED.close,
-            adjusted_close = EXCLUDED.adjusted_close,
-            volume = EXCLUDED.volume,
+            price_quality = EXCLUDED.price_quality,
             currency = EXCLUDED.currency,
+            source = EXCLUDED.source,
             fetched_at = EXCLUDED.fetched_at
+        WHERE (EXCLUDED.price_quality, EXCLUDED.price_timestamp, EXCLUDED.fetched_at)
+            > (asset_prices.price_quality, asset_prices.price_timestamp, asset_prices.fetched_at)
         """, nativeQuery = true)
     int upsert(
             @Param("id") UUID id,
             @Param("sharedAssetId") UUID sharedAssetId,
+            @Param("priceDate") LocalDate priceDate,
             @Param("timestamp") Instant timestamp,
-            @Param("open") BigDecimal open,
-            @Param("high") BigDecimal high,
-            @Param("low") BigDecimal low,
             @Param("close") BigDecimal close,
-            @Param("adjustedClose") BigDecimal adjustedClose,
-            @Param("volume") BigDecimal volume,
+            @Param("quality") int quality,
             @Param("currency") String currency,
             @Param("source") String source,
             @Param("fetchedAt") Instant fetchedAt
