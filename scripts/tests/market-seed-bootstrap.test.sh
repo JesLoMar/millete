@@ -12,11 +12,13 @@ while [ "$#" -gt 0 ]; do
         -c) printf '%s\n' "$FIXTURE_STATE"; exit 0 ;;
         -f)
             script=$2
-            grep -q '^SELECT pg_advisory_lock(' "$script" || exit 1
+            grep -q '^SELECT pg_advisory_xact_lock(' "$script" || exit 1
             grep -q '^\\if :marked' "$script" || exit 1
             grep -q '^\\if :pending' "$script" || exit 1
+            [ "$(grep -c '^BEGIN;$' "$script")" -eq 1 ] || exit 1
+            [ "$(grep -c '^COMMIT;$' "$script")" -eq 1 ] || exit 1
             if [ "${FIXTURE_STILL_MARKED:-true}" != true ]; then exit 0; fi
-            grep '^\\i ' "$script" >> "$FIXTURE_LOG"
+            grep '^-- Import bundle: ' "$script" >> "$FIXTURE_LOG"
             [ "${FIXTURE_FAIL:-false}" = false ] || exit 3
             grep -q '^UPDATE millete_seed_control.initial_import SET imported = true' "$script" || exit 1
             printf 'cleared\n' >> "$FIXTURE_LOG"
@@ -30,7 +32,9 @@ chmod +x "$scratch/bin/psql"
 export PATH="$scratch/bin:$PATH"
 export SEED_ROOT="$scratch/seeds" FIXTURE_LOG="$scratch/log"
 bootstrap="$repo/scripts/market-data/bootstrap-market-seed.sh"
-touch "$SEED_ROOT/crypto-prices-2024-11-04_2026-11-04.sql" "$SEED_ROOT/fx-rates-2026-01-01_2026-11-07.sql"
+for file in crypto-prices-2024-11-04_2026-11-04.sql fx-rates-2026-01-01_2026-11-07.sql; do
+    printf 'BEGIN;\r\nSELECT 1;\r\nCOMMIT;\r\n' > "$SEED_ROOT/$file"
+done
 mkdir -p "$SEED_ROOT/daily/2026-11-04_2026-11-04"
 touch "$SEED_ROOT/daily/2026-11-04_2026-11-04/crypto.sql" "$SEED_ROOT/daily/2026-11-04_2026-11-04/fx.sql"
 

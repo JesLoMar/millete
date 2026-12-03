@@ -112,10 +112,10 @@ test('both generators preserve the previous SQL and report on zero coverage', ()
         for (const [kind, data, missing] of [
             ['crypto', { baseCurrency: 'USD', assets: [{ ...asset, sources: [
                 { provider: 'binance', pair: 'FIXUSDT', quoteCurrency: 'USDT' },
-            ] }] }, 'FIX'],
+            ] }] }, 'ERROR: sin precios para FIX'],
             ['fx', { pairs: [{ base: 'EUR', quote: 'USD', sources: [
                 { provider: 'yahoo', ticker: 'EURUSD=X' },
-            ] }] }, 'EUR/USD'],
+            ] }] }, 'ERROR: sin tipos de cambio para EUR/USD'],
         ]) {
             writeFileSync(manifest, JSON.stringify(data));
             const script = fileURLToPath(new URL(`../market-data/generate-${kind}-seed.mjs`, import.meta.url));
@@ -124,7 +124,7 @@ test('both generators preserve the previous SQL and report on zero coverage', ()
                 '--manifest', manifest, '--from', date, '--to', date, '--out', sql,
             ], { encoding: 'utf8', timeout: 5000 });
             assert.equal(result.status, 1, result.stderr);
-            assert.ok(result.stderr.includes(missing), result.stderr);
+            assert.equal(result.stderr.replace(/\r\n/g, '\n'), `\n${missing}\n`);
             assert.equal(readFileSync(sql, 'utf8'), 'prior SQL');
             assert.equal(readFileSync(report, 'utf8'), 'prior report');
         }

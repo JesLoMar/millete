@@ -20,7 +20,8 @@ preparado para reutilizarse con acciones y ETFs más adelante.
    probar en otra carpeta.
 3. Las instalaciones nuevas con Docker Compose importan los dos SQL
    incluidos y los lotes de `seeds/daily/` una vez que Flyway crea las tablas.
-   Las bases ya inicializadas no se importan de nuevo. El importador usa el
+   Si un lote falla, se revierte toda la importación inicial y se puede
+   reintentar. Las bases ya inicializadas no se importan de nuevo. El importador usa el
    usuario de la aplicación, no el administrador del clúster. Incluye solo
    archivos SQL de una distribución de confianza. Consulta el resultado con
    `docker compose logs market-seed`.

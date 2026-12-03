@@ -29,6 +29,11 @@ if DATABASE_USER=postgres sh "$repo/scripts/init-app-user.sh"; then
     exit 1
 fi
 [ ! -e "$FIXTURE_LOG" ]
+if MILLETE_ROTATE_APP_PASSWORD=treu sh "$repo/scripts/init-app-user.sh"; then
+    echo 'Malformed rotation flag was accepted' >&2
+    exit 1
+fi
+[ ! -e "$FIXTURE_LOG" ]
 sh "$repo/scripts/init-app-user.sh"
 grep -q 'CREATE ROLE %I WITH LOGIN PASSWORD %L' "$FIXTURE_LOG"
 grep -q 'ALTER ROLE %I WITH LOGIN PASSWORD %L' "$FIXTURE_LOG"

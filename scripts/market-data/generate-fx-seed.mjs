@@ -237,7 +237,7 @@ async function main() {
         if (missing.length) gaps.push(`${pairLabel(pair)}: ${missing.join(', ')}`);
     }
     if (empty.length > 0) {
-        console.error(`ERROR: sin tipos de cambio para ${empty.map((result) => pairLabel(result.pair)).join(', ')}`);
+        console.error(`\nERROR: sin tipos de cambio para ${empty.map((result) => pairLabel(result.pair)).join(', ')}`);
     }
     if (gaps.length > 0) {
         console.error(`ERROR: faltan tipos de cambio para ${gaps.join('; ')}`);

@@ -23,6 +23,7 @@ services:
 
       # Used by init-app-user.sh
       APP_DB_PASSWORD: ${DATABASE_PASSWORD}
+      DATABASE_USER: ${DATABASE_USER:-millete_app}
       MILLETE_SEED_ON_INIT: "true"
 
     volumes:
@@ -72,7 +73,7 @@ services:
       # DATABASE
       # -----------------------------------------
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${DATABASE_NAME}
-      SPRING_DATASOURCE_USERNAME: ${DATABASE_USER}
+      SPRING_DATASOURCE_USERNAME: ${DATABASE_USER:-millete_app}
       SPRING_DATASOURCE_PASSWORD: ${DATABASE_PASSWORD}
 
       # -----------------------------------------

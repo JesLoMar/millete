@@ -267,10 +267,10 @@ async function main() {
         : [];
     const conversionFailures = results.reduce((sum, result) => sum + result.conversionFailures.length, 0);
     if (empty.length > 0) {
-        console.error(`ERROR: sin precios para ${empty.map((result) => result.asset.symbol).join(', ')}`);
+        console.error(`\nERROR: sin precios para ${empty.map((result) => result.asset.symbol).join(', ')}`);
     }
     if (conversionFailures > 0) {
-        console.error(`ERROR: ${conversionFailures} precios no se pudieron convertir a la divisa del activo.`);
+        console.error(`\nERROR: ${conversionFailures} precios no se pudieron convertir a la divisa del activo. Revisa el informe de cobertura.`);
     }
     if (gaps.length > 0) {
         console.error(`ERROR: faltan días para ${gaps.map(({ asset, rows }) => `${asset.symbol} (${rows.length}/${totalDays})`).join(', ')}`);

@@ -33,8 +33,16 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 
 # Check and import on one connection: a restore cannot rename an in-use DB.
+append_seed() {
+    printf '\n-- Import bundle: %s\n' "$1"
+    # Bundled/generated standalone SQL has one BEGIN and COMMIT. The importer
+    # supplies an outer transaction covering every bundle and the marker.
+    sed -e '/^BEGIN;[[:space:]]*$/d' -e '/^COMMIT;[[:space:]]*$/d' "$1"
+}
+
 {
     cat <<'SQL'
+BEGIN;
 SELECT EXISTS(SELECT FROM pg_roles WHERE pg_has_role(current_user, oid, 'MEMBER')
     AND (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls
         OR rolname IN ('pg_execute_server_program','pg_read_server_files','pg_write_server_files'))) AS privileged \gset
@@ -42,24 +50,26 @@ SELECT EXISTS(SELECT FROM pg_roles WHERE pg_has_role(current_user, oid, 'MEMBER'
 \warn Market seed must not run with an administrative role.
 SELECT 1 / 0;
 \endif
-SELECT pg_advisory_lock(hashtextextended('millete-market-seed-bootstrap-v1', 0));
+SELECT pg_advisory_xact_lock(hashtextextended('millete-market-seed-bootstrap-v1', 0));
 SELECT to_regclass('millete_seed_control.initial_import') IS NOT NULL AS marked \gset
 \if :marked
 SELECT EXISTS(SELECT FROM millete_seed_control.initial_import WHERE NOT imported) AS pending \gset
 \if :pending
-\i crypto-prices-2024-11-04_2026-11-04.sql
-\i fx-rates-2026-01-01_2026-11-07.sql
 SQL
+    append_seed crypto-prices-2024-11-04_2026-11-04.sql
+    append_seed fx-rates-2026-01-01_2026-11-07.sql
     for batch in daily/????-??-??_????-??-??; do
         [ -d "$batch" ] || continue
         case "$batch" in *[!0-9/_a-z-]*) echo "Invalid seed batch: $batch" >&2; exit 1 ;; esac
-        printf '\\i %s/crypto.sql\n\\i %s/fx.sql\n' "$batch" "$batch"
+        append_seed "$batch/crypto.sql"
+        append_seed "$batch/fx.sql"
     done
     cat <<'SQL'
 UPDATE millete_seed_control.initial_import SET imported = true WHERE NOT imported;
 \echo Initial market data imported.
 \endif
 \endif
+COMMIT;
 SQL
 } > "$scratch/import.sql"
 psql -X -w -v ON_ERROR_STOP=1 -q -f "$scratch/import.sql"

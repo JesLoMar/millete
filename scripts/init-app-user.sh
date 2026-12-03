@@ -7,6 +7,15 @@ ROTATE_APP_PASSWORD=${MILLETE_ROTATE_APP_PASSWORD:-false}
 SEED_ON_INIT=${MILLETE_SEED_ON_INIT:-false}
 export APP_PASSWORD APP_USER ROTATE_APP_PASSWORD SEED_ON_INIT
 
+case "$ROTATE_APP_PASSWORD" in
+    true|false) ;;
+    *) echo 'MILLETE_ROTATE_APP_PASSWORD must be true or false.' >&2; exit 1 ;;
+esac
+case "$SEED_ON_INIT" in
+    true|false) ;;
+    *) echo 'MILLETE_SEED_ON_INIT must be true or false.' >&2; exit 1 ;;
+esac
+
 if [ "$APP_USER" = "$POSTGRES_USER" ]; then
     echo 'The application must use a separate, non-administrator database role.' >&2
     exit 1
