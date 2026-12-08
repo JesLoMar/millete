@@ -8,8 +8,6 @@ server:
 spring:
   application:
     name: Millete
-  profiles:
-    active: dev
 
   servlet:
     multipart:

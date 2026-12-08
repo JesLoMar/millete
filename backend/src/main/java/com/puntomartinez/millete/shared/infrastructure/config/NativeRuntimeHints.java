@@ -14,6 +14,7 @@ import com.puntomartinez.millete.assistant.infrastructure.out.verdict.dto.Verdic
 import com.puntomartinez.millete.assistant.infrastructure.out.verdict.dto.VerdictDecisionResponseDTO;
 import com.puntomartinez.millete.dataexport.domain.model.InvestmentLedgerSnapshotDeserializer;
 import com.puntomartinez.millete.dataexport.domain.model.PdfExportData;
+import com.puntomartinez.millete.investments.domain.model.Activity;
 import com.puntomartinez.millete.investments.domain.model.CashActivityDetails;
 import com.puntomartinez.millete.investments.domain.model.DividendUnitsDetails;
 import com.puntomartinez.millete.investments.domain.model.ExchangeActivityDetails;
@@ -21,6 +22,7 @@ import com.puntomartinez.millete.investments.domain.model.InvestmentLedgerSnapsh
 import com.puntomartinez.millete.investments.domain.model.OpeningPositionDetails;
 import com.puntomartinez.millete.investments.domain.model.SplitActivityDetails;
 import com.puntomartinez.millete.investments.domain.model.TradeActivityDetails;
+import com.puntomartinez.millete.users.infrastructure.in.controller.validation.ValidEmailValidator;
 import org.springframework.aot.hint.BindingReflectionHintsRegistrar;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
@@ -43,6 +45,12 @@ public class NativeRuntimeHints implements RuntimeHintsRegistrar {
 
         hints.resources().registerPattern("db/migration/*.sql");
         registerJsonBindingHints(hints);
+
+        // Bean Validation instancia el validador por reflexión.
+        hints.reflection().registerType(
+                ValidEmailValidator.class,
+                MemberCategory.INVOKE_DECLARED_CONSTRUCTORS
+        );
 
         // JJWT 0.12.6 instancia el constructor del generador de tokens por nombre.
         hints.reflection().registerType(
@@ -172,9 +180,10 @@ public class NativeRuntimeHints implements RuntimeHintsRegistrar {
     private void registerJsonBindingHints(RuntimeHints hints) {
         var registrar = new BindingReflectionHintsRegistrar();
 
-        // Jackson lee y escribe estos detalles en persistencia, fuera de los controladores.
+        // Jackson serializa la actividad para auditoría y enlaza sus detalles en persistencia.
         registrar.registerReflectionHints(
                 hints.reflection(),
+                Activity.class,
                 TradeActivityDetails.class,
                 CashActivityDetails.class,
                 DividendUnitsDetails.class,
