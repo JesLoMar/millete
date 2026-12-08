@@ -7,12 +7,14 @@ import com.puntomartinez.millete.assistant.domain.ports.out.AiDecisionProvider;
 import com.puntomartinez.millete.assistant.infrastructure.out.verdict.client.VerdictClient;
 import com.puntomartinez.millete.assistant.infrastructure.out.verdict.config.VerdictProperties;
 import com.puntomartinez.millete.assistant.infrastructure.out.verdict.dto.VerdictDecisionRequestDTO;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
 import java.util.List;
 
 @Component
+@ConditionalOnProperty(prefix = "millete.ai", name = "enabled", havingValue = "true")
 public class VerdictDecisionProvider implements AiDecisionProvider {
 
 private static final String QUESTION_PROMPT = """

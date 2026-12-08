@@ -33,10 +33,11 @@ RUN pnpm run build
 # =========================================================================
 FROM nginx:1.30.8-alpine3.24@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
 
-# Require the Alpine security fixes for OpenSSL and zlib.
+# Require the Alpine security fixes for OpenSSL, libxml2, and zlib.
 RUN apk add --no-cache \
-    'libcrypto3>=3.5.9-r1' \
-    'libssl3>=3.5.9-r1' \
+    'libcrypto3>=3.5.10-r0' \
+    'libssl3>=3.5.10-r0' \
+    'libxml2>=2.13.9-r5' \
     'zlib>=1.4-r0'
 
 # Create a non-root user with an explicit ID for security

@@ -3,6 +3,7 @@ package com.puntomartinez.millete.assistant.infrastructure.out.verdict.client;
 import com.puntomartinez.millete.assistant.infrastructure.out.verdict.config.VerdictProperties;
 import com.puntomartinez.millete.assistant.infrastructure.out.verdict.dto.VerdictDecisionRequestDTO;
 import com.puntomartinez.millete.assistant.infrastructure.out.verdict.dto.VerdictDecisionResponseDTO;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -12,6 +13,7 @@ import tools.jackson.databind.JsonNode;
 import java.net.http.HttpClient;
 
 @Component
+@ConditionalOnProperty(prefix = "millete.ai", name = "enabled", havingValue = "true")
 public class VerdictClient {
 
     private final RestClient restClient;

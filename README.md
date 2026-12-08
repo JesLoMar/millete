@@ -1,307 +1,169 @@
-# Millete – Personal Finance Enterprise Web App
+# Millete
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Java-25-orange?style=for-the-badge&logo=openjdk" alt="Java 25">
-  <img src="https://img.shields.io/badge/Spring_Boot-4.x-brightgreen?style=for-the-badge&logo=springboot" alt="Spring Boot 4">
-  <img src="https://img.shields.io/badge/React-19-blue?style=for-the-badge&logo=react" alt="React 19">
-  <img src="https://img.shields.io/badge/Docker-Ecosystem-blue?style=for-the-badge&logo=docker" alt="Docker">
-  <img src="https://img.shields.io/badge/Architecture-Hexagonal_%2F_DDD-red?style=for-the-badge" alt="Hexagonal/DDD">
-</p>
+Millete is a self-hosted personal finance app for tracking spending, managing budgets, and following your savings and investments.
 
-<p align="center">
-  <a href="https://www.millete.online" target="_blank">
-    <img src="https://img.shields.io/badge/🚀%20Live%20Demo-Visit%20Millete%20Production-blueviolet?style=for-the-badge&logo=google-chrome&logoColor=white" alt="Live Demo">
-  </a>
-</p>
+## What you can do
 
-**Millete** is a production-ready, self-hosted personal finance platform engineered to track income/expenses, manage automated recurring bills, monitor complex investment portfolios, and enable secure family-unit collaboration—all powered by a decoupled, high-performance architecture.
+- **See how your month is going.** Review your balance, income, expenses, and savings, and see how your spending compares with your budget.
+- **Organize your transactions.** Categorize income and expenses and schedule recurring transactions.
+- **Track savings goals.** Set personal goals or share a goal with others and record each person's contributions.
+- **Track your investments.** Record portfolio activity and review your holdings and portfolio value.
+- **Take your data with you.** Export your data as JSON, CSV, or PDF, and import data from a Millete JSON export.
 
----
+## Quick start: self-host Millete
 
-## Preview & Interface
+You'll need Git, Docker with Compose, and a shell that supports `sh`. On Windows, use Git Bash. To check that Compose is installed, run `docker compose version`.
 
-### Core Dashboard
-<p align="center">
-  <img src="documentation/screenshots/dashboard-preview.png" alt="Millete Dashboard Preview" width="100%">
-</p>
+1. **Clone the repository and copy the environment file.**
 
-### Modules & Features
+   ```sh
+   git clone https://github.com/JesLoMar/millete.git
+   cd millete
+   cp .env.example .env
+   ```
 
-| Secure Access | 📑 Ledger & Categories |
-|---|---|
-| **Login Interface** <br> <img src="documentation/screenshots/login-preview.png" width="100%"> | **Category Management** <br> <img src="documentation/screenshots/categories-preview.png" width="100%"> |
-| **Investment Monitoring** | **Financial Goals** |
-| **Portfolio Tracker** <br> <img src="documentation/screenshots/investments-preview.png" width="100%"> | **Saving Goals** <br> <img src="documentation/screenshots/Saving-goals-preview.png" width="100%"> |
+2. **Set your secrets.** Replace the example values for `DATABASE_PASSWORD`, `APP_DB_PASSWORD`, `POSTGRES_SUPERUSER_PASSWORD`, `JWT_SECRET`, and `JASYPT_ENCRYPTOR_PASSWORD` in `.env`. Use strong, randomly generated values, set `APP_DB_PASSWORD` to the same value as `DATABASE_PASSWORD`, and keep `.env` private.
 
-### Cash Flow & Value Analysis
-<p align="center">
-  <b>Detailed Transactions Management</b>
-  <img src="documentation/screenshots/transactions-preview.png" alt="Transactions Ledger" width="100%">
-</p>
+3. **Initialize and start Millete.**
 
-<p align="center">
-  <b>System Value Metrics (React Doctor)</b> <br>
-  <img src="documentation/screenshots/react-doctor-value.png" alt="React Doctor Value Analysis" width="60%">
-</p>
+   ```sh
+   sh manage.sh init
+   sh manage.sh start
+   ```
 
----
+4. **Create your account.** On the machine running Docker, open [http://localhost:3000](http://localhost:3000) and create an account on the sign-in page. If you changed `FRONTEND_PORT`, use that port instead.
 
-## Architecture & Core Principles
+To access Millete from another machine, serve the web app over HTTPS and restrict direct access to its published ports. See [Manage your installation](#manage-your-installation) for troubleshooting, configuration changes, and backups.
 
-This project abandons traditional monolithic coupling in favor of **Domain-Driven Design (DDD)** and **Hexagonal Architecture (Ports & Adapters)**.
+## Manage your installation
 
-### Architectural Flow Diagram
+Run [`manage.sh`](manage.sh) from the project root, where `.env` and `docker-compose.yml` are located. Run `sh manage.sh` without arguments to list the available commands.
 
-```mermaid
-graph LR
-Client((Browser / UI)) -->|HTTPS| Nginx[Nginx Reverse Proxy]
-Nginx -->|Routing| Frontend[React 19 SPA]
-Nginx -->|REST API + JWT| Backend[Spring Boot Core]
-subgraph SpringBootApp
-Backend --> Infrastructure[Adapters: Controllers / Security]
-Infrastructure -->|Implements / Drives| Ports[Application Ports]
-Ports --> Domain[Domain Core: Entities / Value Objects]
-Infrastructure -->|Persistence Adapter| DB[(PostgreSQL)]
-end
+### Start, stop, and troubleshoot
+
+| Command | When to use it |
+| --- | --- |
+| `sh manage.sh init` | Prepare the database volume, backup directory, and helper scripts before the first start. |
+| `sh manage.sh start` | Start Millete in the background, including after `stop` or `down`. |
+| `sh manage.sh status` | Check container status and see recent backups. If the web app won't load, check the logs too. |
+| `sh manage.sh logs [service]` | Follow logs for all services or for a specific service, such as `backend`, `frontend`, or `postgres`. Press `Ctrl+C` to stop viewing logs without stopping Millete. |
+| `sh manage.sh restart` | Restart the existing containers without applying changes to `.env` or rebuilding images. |
+| `sh manage.sh reload` | Apply changes to `.env` or update the app. This rebuilds images and recreates containers, which can briefly interrupt access. |
+| `sh manage.sh stop` | Stop the running containers without removing them or deleting data. |
+| `sh manage.sh down` | Remove the containers and networks while keeping the database volume and local backups. |
+
+The [optional AI assistant](#enable-the-optional-ai-assistant) is off by default. You can use the web app without starting Verdict or configuring a model provider.
+
+To recheck the frontend and backend images for security updates, run `docker compose build --no-cache frontend backend` from the project root. This refreshes the package layers without rebuilding PostgreSQL or restarting running containers. Scan the rebuilt images rather than containers that still use the previous images.
+
+### Back up and restore your data
+
+Before updating, run `sh manage.sh backup-now` while Millete is running. Confirm that a new `.sql.gz` file appears in `backups/` and store a copy on a separate device or server. This backs up the entire database, not just the personal data you can export as JSON from the app.
+
+To restore a trusted backup, run `sh manage.sh restore` and choose a file from `backups/`. Plan for downtime: the script stops the backend before showing the list of backups. To cancel, enter `q` instead of selecting a file. If you confirm the restore, the script checks the backup before switching to it and keeps the previous database under a different name.
+
+For database maintenance, historical data imports, and development checks, see [Repository scripts](#repository-scripts).
+
+> **Do not use `clean-all` to stop or update Millete.** After you confirm, it removes the containers, database data, and local backups. Use `stop` or `down` to keep your data.
+
+## Enable the optional AI assistant
+
+The assistant uses **Verdict** to classify requests and an **OpenAI-compatible model provider** to extract details. Docker Compose starts Verdict when you turn on the assistant. Set up your model provider separately.
+
+### Configure `.env`
+
+Edit `.env` in the project root, not [`.env.example`](.env.example). You don't need to change [`docker-compose.yml`](docker-compose.yml), the frontend, or the [backend configuration](backend/src/main/resources/application.yml).
+
+**If you run Ollama on the Docker host**, start Ollama and download the model with `ollama pull qwen3:4b-instruct`. Then add or update these settings in `.env`:
+
+```dotenv
+MILLETE_AI_ENABLED=true
+MILLETE_AI_BASE_URL=http://host.docker.internal:11434/v1
+MILLETE_AI_API_KEY=ollama
+MILLETE_AI_MODEL=qwen3:4b-instruct
+VERDICT_BASE_URL=http://verdict:8002
+VERDICT_DECIDER=millete
 ```
 
-* **Pure Domain Core:** The business logic has zero dependencies on frameworks, databases, or external libraries, guaranteeing maximum testability and long-term maintainability.
-* **Strict Anti-IDOR Layer:** Security is treated as a core architectural constraint. Every single database transaction validates cross-entity resource ownership dynamically against the authenticated context.
+Use `host.docker.internal` instead of `localhost`. From the backend container, `localhost` points to the container itself. If the connection fails, make sure Ollama is listening on an interface that Docker can reach. Don't expose the Ollama port to the internet. The value `ollama` is a placeholder, not a secret.
 
----
+**If you use a hosted model provider**, set `MILLETE_AI_ENABLED=true` and replace the three model settings in `.env`:
 
-## Key Features
+| Key | Value |
+| --- | --- |
+| `MILLETE_AI_BASE_URL` | The provider's OpenAI-compatible API base URL, typically ending in `/v1`. Do not include `/chat/completions`; Millete appends it. |
+| `MILLETE_AI_API_KEY` | The API key from your provider. Store it only in `.env`, not in source control, frontend variables, logs, or issue reports. |
+| `MILLETE_AI_MODEL` | The provider's exact model ID. Choose a model that supports JSON object responses for chat completions. |
 
-### Dashboard
-The income and expense history includes today in every view: 7 calendar days, 5 Monday-to-Sunday weeks, or 12 calendar months. The current week and month show activity through today only.
+Keep the Verdict settings from the Ollama example when you use the bundled Verdict service. For a slow connection or response, adjust `MILLETE_AI_CONNECT_TIMEOUT` or `MILLETE_AI_READ_TIMEOUT` in `.env` (for example, `2s` and `60s`). A hosted model provider receives the text you submit to the assistant.
 
-Get a bird's-eye view of your financial health:
-- Total balance, income, expenses, and savings with trend indicators.
-- Interactive charts for spending history, category breakdown, and budget tracking.
-- Recent transactions and investment metrics.
+### Start, apply changes, or turn the assistant off
 
-### Transaction Management
-- Add, edit, or delete income and expense records.
-- Categorize transactions (Food, Housing, Transport, Utilities, Leisure).
-- Search, filter by type (all, income, expense), and paginate through your history.
-- Smart budget guardian: alerts when expenses exceed 70% of monthly income. [Not Implemented]
+| Situation | Command |
+| --- | --- |
+| Start Millete with AI after the [initial setup](#quick-start-self-host-millete) | `sh manage.sh start --with-ai` |
+| Enable AI on an existing installation or apply AI settings from `.env` | `sh manage.sh reload --with-ai` |
+| Disable AI on an existing installation | Set `MILLETE_AI_ENABLED=false` in `.env`, then run `sh manage.sh reload --without-ai`. |
+| Start Millete with AI disabled | `sh manage.sh start --without-ai` |
 
-### Recurring Transactions
-- Set up daily, weekly, monthly, or yearly recurring transactions.
-- Define start date, optional end date, and interval.
-- Automatically create real transactions on schedule via daily background processing.
+`--with-ai` enables the assistant and selects the `ai` Compose profile. `--without-ai` disables the assistant and stops Verdict. Neither flag changes `.env`. Setting `MILLETE_AI_ENABLED=true` in `.env` is not enough on its own: a plain `start` or `reload` doesn't select the `ai` profile. On an existing installation, use `reload`, not `restart`, to apply changes to `.env`.
 
-### Categories
-- Create custom categories with names, colors, and optional budget limits.
-- Edit or soft-delete categories without losing historical transaction data.
-- Categories help organize spending and power the budget tracking feature.
+Sign in and open the assistant from the dashboard. If it doesn't appear, check the Verdict logs with `docker compose --profile ai logs -f verdict`. If the assistant appears but can't process a request, check the backend logs with `sh manage.sh logs backend` and verify the model URL, model ID, and API key. The availability check covers Verdict, not the model provider.
 
-### Investments
-- Track stocks, crypto, funds, real estate, and other assets.
-- Record quantity, purchase price, purchase date, and ticker symbol.
-- Automatically calculate invested capital, current value, profit/loss, and ROI percentage.
-- Update market prices to see real portfolio performance.
+## Repository scripts
 
-### Family Collaboration
-- Create a family unit with a monthly contribution goal.
-- Invite family members by email (48-hour expiration links).
-- Distribute contributions equally, proportionally by salary, or with custom percentages.
-- Track each member's contribution history.
+You don't need to run anything in `scripts/` directly for a standard installation. Docker Compose runs the initial database scripts for you. Use the commands below for maintenance, market data updates, or development checks. Run them from the project root.
 
-### Data Export & Import
-- Export all your data (categories, transactions, planned transactions, investments) as a JSON file.
-- Import previously exported data to restore or migrate your account.
-- Versioned format with automatic migration for future updates.
+### Database setup and recovery
 
----
+| File | What it does and how to use it |
+| --- | --- |
+| [`init-app-user.sh`](scripts/init-app-user.sh) | Creates the PostgreSQL account Millete uses and grants its database permissions. Docker Compose runs it when PostgreSQL initializes a new database volume. For an existing installation that needs the database account set up, run `sh manage.sh create-app-user` with PostgreSQL running. This does not create a web app account. |
+| [`restore.sh`](scripts/restore.sh) | Restores a trusted `.sql.gz` backup into a temporary database, validates it, and only then switches to it. Run `sh manage.sh restore` rather than calling the script directly; the wrapper stops the backend before the restore and starts it again afterward. See [Back up and restore your data](#back-up-and-restore-your-data). |
 
-## Tech Stack
+If Git on Windows changed shell script line endings and you see `\r` errors, run `sh manage.sh fix-scripts` from Git Bash to normalize the supported scripts.
 
-### Backend & Infrastructure
-* **Core:** Java 25 (LTS) & Spring Boot 4.x Framework.
-* **Security:** Spring Security, Stateless JWT Architecture (12-hour expiration), BCrypt password hashing.
-* **Persistence & Migrations:** PostgreSQL, Hibernate ORM, **Flyway** (Evolutionary automated schema management).
+### Market data: generate files, then import them
 
-### Frontend
-* **Core & State:** React 19, TypeScript, Vite, **TanStack Query (React Query)** for server-state synchronization.
-* **UI/UX:** Tailwind CSS, **Shadcn/ui**, Radix UI primitives, Sonner notifications.
+The JSON catalogs tell the generators which prices to fetch. The generators use the shared provider code and builders to produce SQL and coverage reports. The daily updater runs both generators and saves complete batches under `scripts/market-data/seeds/daily/`. **Generating a file does not change the database.**
 
----
+On a new Docker Compose installation, `init-app-user.sh` marks the first import as pending. The `market-seed` service runs `bootstrap-market-seed.sh`, waits for the database tables, and imports the bundled SQL and available daily batches in one transaction. If a batch fails, the initial import rolls back. Startup does not download prices or repeat the import on an already initialized database. To check the result, run `sh manage.sh logs market-seed`.
 
-## Quick Start
+To generate or refresh seed files, install Node.js 20 or later and run the relevant command:
 
-Get Millete up and running locally in under 5 minutes using Docker Compose.
+| Goal | Command |
+| --- | --- |
+| Generate a cryptocurrency seed and coverage report | `sh manage.sh generate-seed` |
+| Generate an exchange rate seed and coverage report | `sh manage.sh generate-fx-seed` |
+| Extend the daily batches through yesterday (UTC) | `node scripts/market-data/update-daily-seed.mjs` |
+| Import one reviewed SQL seed into an existing installation | `sh manage.sh seed-prices path/to/seed.sql` |
 
-### Prerequisites
+Run the daily updater after providers publish their closing prices. It resumes after the last complete batch. Use `--to` to set an earlier cutoff or `--out-dir` to write batches to a separate directory. For the individual generators, use `--help` to see date and output options before regenerating a bundled file. Back up your database before a manual import, and only import SQL from sources you trust. Without a file argument, `seed-prices` imports the bundled **cryptocurrency** seed, not the exchange rates or the daily batches.
 
-* [Docker](https://docs.docker.com/get-docker/) (version 24.0+)
-* [Docker Compose](https://docs.compose.com/install/) (version 2.0+)
-* [Git](https://git-scm.com/downloads)
+#### Market data file reference
 
-### 1. Clone the Repository
+| File | Purpose |
+| --- | --- |
+| [`market-data/README.md`](scripts/market-data/README.md) | Detailed guide to dates, provider coverage, generation, and import. |
+| [`bootstrap-market-seed.sh`](scripts/market-data/bootstrap-market-seed.sh) | Runs the one-time import used by the `market-seed` service. |
+| [`crypto-assets.json`](scripts/market-data/crypto-assets.json) | Lists supported cryptocurrencies, their identifiers, and their preferred price sources. |
+| [`fx-pairs.json`](scripts/market-data/fx-pairs.json) | Lists the exchange rate pairs and their Yahoo Finance symbols. |
+| [`generate-crypto-seed.mjs`](scripts/market-data/generate-crypto-seed.mjs) | Fetches and combines cryptocurrency prices, then writes a SQL seed and a coverage report. |
+| [`generate-fx-seed.mjs`](scripts/market-data/generate-fx-seed.mjs) | Fetches exchange rates, checks coverage, and writes a SQL seed and a coverage report. |
+| [`update-daily-seed.mjs`](scripts/market-data/update-daily-seed.mjs) | Runs both generators and saves a batch only when its required data is complete. |
+| [`lib/providers.mjs`](scripts/market-data/lib/providers.mjs) | Fetches data from market data providers and normalizes their responses for the generators. |
+| [`lib/seed-builder.mjs`](scripts/market-data/lib/seed-builder.mjs) | Provides date helpers, merges cryptocurrency price sources, and builds SQL and coverage reports. |
+| [`lib/fx-seed-builder.mjs`](scripts/market-data/lib/fx-seed-builder.mjs) | Validates exchange rate pairs, calculates trading dates, and builds SQL and coverage reports. |
+| [`crypto-prices-2024-11-04_2026-11-04.sql`](scripts/market-data/seeds/crypto-prices-2024-11-04_2026-11-04.sql) | Bundled cryptocurrency price history. |
+| [`crypto-prices-2024-11-04_2026-11-04-coverage.md`](scripts/market-data/seeds/crypto-prices-2024-11-04_2026-11-04-coverage.md) | Coverage and sources by cryptocurrency for the bundled seed. |
+| [`fx-rates-2026-01-01_2026-11-07.sql`](scripts/market-data/seeds/fx-rates-2026-01-01_2026-11-07.sql) | Bundled exchange rate history. |
+| [`fx-rates-2026-01-01_2026-11-07-coverage.md`](scripts/market-data/seeds/fx-rates-2026-01-01_2026-11-07-coverage.md) | Coverage by currency pair for the bundled seed. |
 
-```bash
-git clone https://github.com/puntomartinez/millete.git
-cd millete
-```
+### Development checks
 
-### 2. Configure Environment Variables
-
-```bash
-cp .env.example .env
-```
-
-Edit `.env` with your preferred values. The defaults work out of the box for local development, but **make sure to change all passwords for production use**.
-
-> **Security Note:** Generate strong passwords using:
-> ```bash
-> openssl rand -base64 32
-> ```
-
-### 3. Initialize the Environment
-
-**Linux / macOS / WSL:**
-```bash
-chmod +x manage.sh scripts/*.sh
-sh manage.sh init
-```
-
-**Windows (Git Bash):**
-```bash
-sh manage.sh init
-```
-
-> **Windows Users:** Always use **Git Bash** to run shell scripts. PowerShell and CMD will not execute `.sh` files correctly.
-
-The `init` command performs the following setup tasks:
-- Creates the external Docker volume `millete_postgres_data` (if it doesn't exist)
-- Creates the `backups/` directory with proper permissions (UID 1000) for the Alpine-based backup container
-- Makes all shell scripts executable
-- Converts script line endings to Unix format automatically
-
-### 4. Start All Services
-
-```bash
-sh manage.sh start
-```
-
-Docker Compose will build and launch all four services:
-
-| Service | Container Name | Technology | Port |
-|---------|---------------|------------|------|
-| Database | `millete-db` | PostgreSQL 16 (Alpine) | 5432 (internal) |
-| Backend | `millete-backend` | Spring Boot 4 + Java 25 | 8080 (internal) |
-| Frontend | `millete-frontend` | React 19 + Vite + Nginx | 3000 (exposed) |
-| Backups | `millete-db-backup` | PostgreSQL 16 (Alpine) | N/A |
-
-### 5. Access the Application
-
-Open your browser and navigate to: http://localhost:3000
-
-The backend API is proxied through Nginx at `/api/v1`. You can register a new account directly from the login page.
-
-The login page checks backend availability with `GET /api/v1/health`. The endpoint returns `204 No Content` without authentication and does not check database readiness.
-
-> **First Run Note:** If the database volume already existed from a previous deployment, the application user `millete_app` may not have been created automatically. Run this command once to create it:
-> ```bash
-> sh manage.sh create-app-user
-> ```
-
----
-
-## Management Script Reference
-
-The `manage.sh` script provides a unified interface for all common operations:
-
-| Command | Description |
-|---------|-------------|
-| `sh manage.sh start [--with-ai\|--without-ai]` | Start services in the background |
-| `sh manage.sh stop` | Stop running services without removing them |
-| `sh manage.sh restart` | Quickly restart containers (ignores config/.env updates) |
-| `sh manage.sh reload [--with-ai\|--without-ai]` | Rebuild images and recreate containers with new configs |
-| `sh manage.sh down` | Stop and remove containers and networks |
-| `sh manage.sh status` | Display container health and list recent backups |
-| `sh manage.sh logs [svc]` | Tail logs (optionally filter by service name) |
-| `sh manage.sh backup-now` | Trigger an instantaneous manual database backup |
-| `sh manage.sh restore` | Launch interactive database restoration wizard |
-| `sh manage.sh init` | Bootstrap volumes and host directory permissions |
-| `sh manage.sh create-app-user` | Create `millete_app` user in existing database |
-| `sh manage.sh clean-all` | WIPE everything (containers, volumes, and backups) |
-
-### Common Workflows
-
-**Start or switch AI mode without editing configuration files:**
-
-```bash
-sh manage.sh start --with-ai
-sh manage.sh start --without-ai
-```
-
-`--with-ai` enables the backend assistant and starts Verdict. It still requires a
-reachable OpenAI-compatible model endpoint. `--without-ai` disables the assistant
-and stops Verdict if it was running, without removing its data. The flags also
-work with `reload`. Without a flag, the script keeps using the existing Compose
-and environment settings.
-
-The dashboard shows the assistant shortcut only if the authenticated
-`GET /api/v1/assistant/availability` check confirms that AI is enabled and Verdict
-has loaded the configured decider. This check does not verify the model endpoint.
-
-To stop the stack including an enabled Verdict service, use
-`docker compose --profile ai stop`.
-
-**View real-time logs:**
-```bash
-sh manage.sh logs backend
-```
-
-**Rebuild after code changes:**
-```bash
-sh manage.sh reload
-```
-
-**Manual database backup:**
-```bash
-sh manage.sh backup-now
-```
-
-**Rebuild images with current security packages:**
-```bash
-docker compose build --pull --no-cache backend frontend postgres db-backup
-```
-
-`postgres` and `db-backup` now build from the same PostgreSQL 16 Dockerfile.
-This command only builds images; it does not recreate containers or delete
-volumes. Before recreating the database service, verify a recent backup and
-test a restore in an isolated environment.
-
-**Restore from a previous backup:**
-```bash
-sh manage.sh restore
-```
-
-Use only a trusted Millete backup. The script checks the compressed archive
-and streams it into a separate database. It checks that the application role
-can read `users` and `flyway_schema_history` before the atomic cutover; this is
-not a full schema check. For explicit ownership statements requiring more
-privileges, it retries in a clean staging database as the administrator.
-Failure preserves any original database; success keeps it as
-`millete_previous_*` if it existed. If it was missing, the restored database
-takes its name. Review retained databases before removing them.
-
-On a new PostgreSQL data directory, initialization uses the configured
-application role and password. Editing `.env` does not rotate credentials on
-an already initialized volume because Docker does not rerun initialization.
-An explicit init rerun also preserves the existing role password, unless
-`MILLETE_ROTATE_APP_PASSWORD=true` is set. Never configure a privileged role as
-the application user.
-
----
-
-## Production Deployment Notes
-
-- The backend port (`8080`) is **not exposed** to the host machine. All API traffic flows through Nginx.
-- The database uses a dedicated application user (`millete_app`) with minimal privileges. The superuser (`postgres`) is only used for backups.
-- Automated daily backups run at 2:00 AM with a 7-day retention policy.
-- All containers run as non-root users for security.
-- The external Docker volume `millete_postgres_data` persists data across container rebuilds and removals.
+| File | What it checks and how to run it |
+| --- | --- |
+| [`database-scripts.test.sh`](scripts/tests/database-scripts.test.sh) | Uses a stand-in for `psql` to check database account setup and restore failures. Run `sh scripts/tests/database-scripts.test.sh`. |
+| [`market-seed-bootstrap.test.sh`](scripts/tests/market-seed-bootstrap.test.sh) | Uses a stand-in for `psql` to check when the bootstrap skips, imports, or leaves the import pending. Run `sh scripts/tests/market-seed-bootstrap.test.sh`. |
+| [`market-seed-postgres.test.sh`](scripts/tests/market-seed-postgres.test.sh) | Checks rollback and retry against a real PostgreSQL server. Run `sh scripts/tests/market-seed-postgres.test.sh` **only** against an empty, freshly migrated, disposable database with the import marker pending. Point the PostgreSQL client at that database, set `SEED_ROOT` to the bundled `scripts/market-data/seeds` directory, and set `MILLETE_TEST_DISPOSABLE=true`. Never run it against an installation with data you want to keep. |
+| [`market-seed.test.mjs`](scripts/tests/market-seed.test.mjs) | Checks price selection, coverage, and daily batch recovery. Run `node --test scripts/tests/market-seed.test.mjs`. |

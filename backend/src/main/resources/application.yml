@@ -57,7 +57,7 @@ logging:
 
 millete:
   ai:
-    enabled: true
+    enabled: false
     base-url: http://localhost:11434/v1
     api-key: ollama
     model: qwen3:4b-instruct
