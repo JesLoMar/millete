@@ -24,12 +24,14 @@ import com.puntomartinez.millete.investments.domain.model.SplitActivityDetails;
 import com.puntomartinez.millete.investments.domain.model.TradeActivityDetails;
 import com.puntomartinez.millete.users.infrastructure.in.controller.validation.ValidEmailValidator;
 import org.springframework.aot.hint.BindingReflectionHintsRegistrar;
+import org.springframework.aot.hint.ExecutableMode;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
 import org.springframework.aot.hint.TypeReference;
 
 import java.awt.GraphicsEnvironment;
+import java.util.List;
 import java.util.UUID;
 
 public class NativeRuntimeHints implements RuntimeHintsRegistrar {
@@ -59,8 +61,11 @@ public class NativeRuntimeHints implements RuntimeHintsRegistrar {
                 MemberCategory.INVOKE_PUBLIC_CONSTRUCTORS
         );
 
-        // AWT busca GraphicsEnvironment por JNI al inicializar PDFBox en Linux.
-        hints.jni().registerType(GraphicsEnvironment.class);
+        // AWT busca GraphicsEnvironment y llama a isHeadless() por JNI al inicializar PDFBox en Linux.
+        hints.jni().registerType(
+                GraphicsEnvironment.class,
+                type -> type.withMethod("isHeadless", List.of(), ExecutableMode.INVOKE)
+        );
 
         hints.resources().registerPattern(
                 "org/apache/pdfbox/resources/afm/*.afm"
