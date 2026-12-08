@@ -1,227 +1,40 @@
 # Security Policy
 
-> **Project:** Millete — Personal Finance Platform  
-> **Version:** 0.2.0  
-> **Last updated:** 2026-10-04
+## Report a vulnerability
 
----
+Email [contact@millete.online](mailto:contact@millete.online) to report security issues privately. **Do not open a public issue or post sensitive details publicly.**
 
-## 1. Reporting a Vulnerability
+Include the affected version or commit, the deployment setup, a description of the issue, reproducible steps, and the potential impact. Use test data and redact credentials, session cookies, financial records, and other personal information. We aim to acknowledge reports within 24 hours; this is not a deadline for a fix. We coordinate disclosure privately and can credit reporters who want to be acknowledged.
 
-If you discover a security vulnerability, **do NOT** open a public issue.
+## Supported versions
 
-- **Email:** contact@millete.online
-- **Expected response time:** within 24 hours
-- **Please include:** a clear description, steps to reproduce, and potential impact assessment
+Security fixes target the current `0.2.x` release line. Versions before `0.2.0` are not supported. Use the latest available release in the supported line.
 
-We follow responsible disclosure. Once the vulnerability is confirmed and patched, we will credit the reporter (if desired) in the release notes.
+## Authentication and access control
 
----
+- **Sessions.** The backend signs JWTs with a symmetric key and sends them in the `__Host-ms_token` cookie by default. The cookie uses `Secure`, `HttpOnly`, `SameSite=Strict`, and `Path=/`. The default lifetime is 48 hours. The frontend does not store the JWT in `sessionStorage` or `localStorage`; it uses `sessionStorage` for display data and the session ID. The backend checks that the session is still active when authenticating protected requests, so revoking a session blocks subsequent authenticated requests.
+- **Passwords and login limits.** Passwords are hashed with BCrypt. Five failed login attempts trigger a 15-minute account lockout. Separately, the login endpoint limits requests to 20 per minute per IP address in a bounded in-memory map. This limit is per backend instance, not shared across replicas. Forwarded client addresses are trusted only through proxies explicitly configured with `MILLETE_TRUSTED_PROXIES`.
+- **Authorization.** The API requires authentication except for registration, login, the public health endpoint, and `OPTIONS` requests. Resource access must be checked against the authenticated user or, for shared goals, the applicable group membership and role. A resource ID supplied by the client is not proof of ownership.
+- **Browser protections.** The Docker deployment serves the frontend and API on the same origin. Spring Security's CSRF protection is disabled; the default `SameSite=Strict` cookie limits cross-site credential use but is not a substitute for reviewing CSRF risk when changing the deployment or cookie settings. Keep the frontend and API on the same origin and restrict credentialed CORS to known origins via `CORS_ALLOWED_ORIGINS`.
 
-## 2. Supported Versions
+See the [backend configuration](backend/src/main/resources/application.yml) and [API security rules](backend/src/main/java/com/puntomartinez/millete/shared/infrastructure/config/SecurityConfig.java) for the current defaults.
 
-Security fixes are backported to all actively maintained versions:
+## Deploy and operate Millete securely
 
-| Version | Supported | Notes |
-|---------|:---------:|-------|
-| 0.2.x   | ✅        | Current stable — all security fixes |
-| 0.1.x   | ⚠️        | No security updates |
-| 0.0.x   | ⚠️        | No security updates |
+| Area | What to verify |
+| --- | --- |
+| HTTPS | The bundled Nginx configuration listens on HTTP. For access beyond local development, terminate TLS at a trusted reverse proxy and keep the `Secure` cookie enabled. Configure HSTS at the TLS edge if appropriate for your domain; the bundled Nginx configuration does not set it. |
+| Ports | Docker Compose publishes the frontend on port `3000` by default and the backend on port `8080`. Restrict access to those ports so clients cannot bypass the TLS proxy. PostgreSQL is not published to the host by the default Compose configuration. |
+| Browser headers | The bundled Nginx configuration adds `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy` on the frontend page route. Its Content Security Policy is **report-only**, not enforced. Check headers on the deployed site; they can vary by route and proxy. |
+| Secrets | Replace the example database passwords and `JWT_SECRET` before deploying. For `JWT_SECRET`, use a unique, cryptographically random value of at least 32 bytes. Keep `.env` out of version control and restrict who can read it. Do not rely on the bundled development signing key. The current backend does not use a Jasypt-encrypted `application-prod.yml`; the example `JASYPT_ENCRYPTOR_PASSWORD` setting does not encrypt your secrets. |
+| Containers and updates | The frontend and backend images run as non-root users. Do not assume the same for every service. Rebuild and scan the images you actually deploy. An application version or a pinned base image digest is not evidence that the image is free of known vulnerabilities. See the [installation guide](README.md#manage-your-installation) for rebuild commands. |
+| Backups | The default backup service writes gzip-compressed SQL files to `backups/` and is configured for a daily backup during the 02:00 hour and seven-day retention. Compression is not encryption. Restrict access to the files, keep a separate protected copy, and verify that backups can be restored. See [Back up and restore your data](README.md#back-up-and-restore-your-data). |
+| Optional AI | The assistant is off by default. When enabled with a hosted model, text submitted to the assistant can be sent to that provider. Review the provider's data handling practices and do not submit information you do not want to share. See [AI setup](README.md#enable-the-optional-ai-assistant). |
 
----
+The [Compose configuration](docker-compose.yml) and [Nginx configuration](frontend/nginx.conf) are the sources for the deployment defaults above.
 
-## 3. Security Architecture Overview
+## Account deactivation and incidents
 
-Millete implements a **defense-in-depth** strategy across every layer of the stack:
+Account deactivation anonymizes the account, revokes its sessions, and removes its preferences. It is not a promise to erase all associated records or data already present in backups.
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│  Layer 1: Infrastructure (Nginx + Docker)                   │
-│  → TLS, security headers, rate limiting, proxy hardening  │
-├─────────────────────────────────────────────────────────────┤
-│  Layer 2: Application (Spring Boot)                         │
-│  → Stateless JWT, BCrypt, CORS, method-level security     │
-├─────────────────────────────────────────────────────────────┤
-│  Layer 3: Domain (Hexagonal Core)                           │
-│  → Anti-IDOR ownership checks, input validation, DDD       │
-├─────────────────────────────────────────────────────────────┤
-│  Layer 4: Data (PostgreSQL)                                 │
-│  → Encrypted credentials, Flyway migrations, no SQLi       │
-├─────────────────────────────────────────────────────────────┤
-│  Layer 5: Client (React SPA)                                │
-│  → Session-scoped storage, XSS mitigation, secure logout     │
-└─────────────────────────────────────────────────────────────┘
-```
-
----
-
-## 4. Authentication & Authorization
-
-### 4.1 JWT Token Security
-- **Algorithm:** RS256 (asymmetric) or HMAC-SHA256 (symmetric) via JJWT
-- **Expiration:** 12 hours
-- **Session binding:** Each token includes a `sessionId` claim validated against the database on every request. Revoked sessions are rejected immediately.
-- **Secret generation:**
-  ```bash
-  openssl rand -base64 64
-  ```
-- **Storage:** Token is stored in `sessionStorage` (not `localStorage`) with a prefixed key (`ms_`) to reduce XSS persistence.
-
-### 4.2 Password Security
-- **Hashing:** BCrypt with default strength (10 rounds) via `BCryptPasswordEncoder`
-- **Passwords are never stored in plain text** — not in logs, not in the database, not in memory dumps
-- **Registration:** Validates presence of username or email; checks for duplicates before hashing
-
-### 4.3 Account Lockout (Brute-Force Protection)
-- **Failed login attempts:** 5 per minute per IP address
-- **Lock duration:** 15 minutes
-- **IP-based rate limiting:** `LoginRateLimitFilter` tracks attempts in a bounded in-memory map (max 10,000 IPs) with automatic eviction of expired windows
-- **Reset on success:** Successful login clears all failed attempts for that account
-- **HTTP response:** `429 Too Many Requests` with a `Retry-After` equivalent message
-
-### 4.4 Method-Level Authorization
-- `@EnableMethodSecurity` is active
-- Controllers and service methods can be annotated with `@PreAuthorize` for fine-grained access control
-
----
-
-## 5. Anti-IDOR (Insecure Direct Object Reference)
-
-Every database query that touches user-owned data **must** validate resource ownership against the authenticated `userId` extracted from the JWT (`authentication.getName()`). This is enforced at the adapter level, not just the controller level.
-
-Examples of protected resources:
-- Transactions, categories, planned transactions
-- Investments, savings goals
-- Group goals, goal members, contributions
-- User preferences and sessions
-
-**No exception** is made for admin or system operations.
-
----
-
-## 6. Infrastructure Security
-
-### 6.1 Nginx Reverse Proxy
-
-| Header | Value | Purpose |
-|--------|-------|---------|
-| `X-Frame-Options` | `SAMEORIGIN` | Clickjacking protection |
-| `X-Content-Type-Options` | `nosniff` | MIME-type sniffing prevention |
-| `X-XSS-Protection` | `1; mode=block` | Legacy XSS filter (defense in depth) |
-| `server_tokens` | `off` | Hide Nginx version from error pages |
-
-**Additional hardening:**
-- Static assets cached 1 year (immutable files with content hashes)
-- HTML never cached (`no-cache, no-store, must-revalidate`)
-- Hidden files (`.git`, `.env`, etc.) denied at the web server level
-- Client body size limited to 10 MB
-- Docker network access restriction for `/nginx_status`
-
-### 6.2 CORS Policy
-- Configurable via `CORS_ALLOWED_ORIGINS` environment variable
-- Defaults to `http://localhost:5173` in development
-- Credentials allowed (`Access-Control-Allow-Credentials: true`)
-- Exposed headers: `Authorization`
-- Allowed methods: `GET, POST, PUT, PATCH, DELETE, OPTIONS`
-
-### 6.3 Docker & Network
-- Rootless Nginx (Alpine) in the frontend container
-- PostgreSQL 16 Alpine with dedicated backup sidecar
-- No containers run as root
-- Internal service communication via Docker network (not exposed externally)
-
----
-
-## 7. Data Protection
-
-### 7.1 Credential Encryption (Jasypt)
-Production database credentials and other secrets are encrypted at rest in `application-prod.yml` using Jasypt.
-
-```bash
-# Encrypt a value
-mvn jasypt:encrypt -Djasypt.encryptor.password=$JASYPT_ENCRYPTOR_PASSWORD
-```
-
-**Required environment variable:** `JASYPT_ENCRYPTOR_PASSWORD`
-
-### 7.2 Database Security
-- **Engine:** PostgreSQL 16
-- **Schema management:** Flyway (evolutionary migrations, never `ddl-auto: create`)
-- **Validation:** `ddl-auto: validate` in all environments
-- **Backups:** Automated daily at 02:00 with 7-day retention
-- **Manual backup/restore:** `sh manage.sh backup-now` / `sh manage.sh restore`
-
-### 7.3 Client-Side Storage
-- JWT and user data stored in `sessionStorage` (cleared when the tab closes)
-- Lightweight key prefixing (`ms_`) to avoid accidental collisions
-- Automatic cleanup on parse errors or storage quota exceeded
-- On `401 Unauthorized`: storage is cleared and the user is redirected to `/login`
-
----
-
-## 8. Input Validation & Output Encoding
-
-### 8.1 Backend
-- Bean Validation (`@Valid`) on all controller inputs
-- Domain-level validation inside model/value objects
-- Global exception handler (`GlobalExceptionHandler`) returns uniform `ErrorResponseDTO` without leaking internal stack traces in production
-
-### 8.2 Frontend
-- React's built-in XSS protection via JSX escaping
-- All user-generated content rendered through React components (no `dangerouslySetInnerHTML` for dynamic data)
-- API responses validated with Zod schemas where applicable
-
----
-
-## 9. Security Headers Checklist
-
-When deploying to production, verify the following headers are present on all responses:
-
-```bash
-curl -I https://www.millete.online
-```
-
-Expected:
-- `X-Frame-Options: SAMEORIGIN`
-- `X-Content-Type-Options: nosniff`
-- `X-XSS-Protection: 1; mode=block`
-- `Strict-Transport-Security: max-age=63072000; includeSubDomains` *(recommended addition for HTTPS deployments)*
-
----
-
-## 10. Incident Response
-
-1. **Contain:** Isolate the affected service (`sh manage.sh stop`)
-2. **Investigate:** Review logs (`sh manage.sh logs [service]`)
-3. **Patch:** Apply the fix and run the full test suite
-4. **Deploy:** Restart the stack (`sh manage.sh restart`)
-5. **Communicate:** Notify affected users if personal data was involved
-
----
-
-## 11. Security Best Practices for Operators
-
-- [ ] Always use `application-prod.yml` in production
-- [ ] Enable Jasypt and rotate the encryptor password periodically
-- [ ] Generate a strong `JWT_SECRET` with `openssl rand -base64 64`
-- [ ] Keep `JASYPT_ENCRYPTOR_PASSWORD` and `JWT_SECRET` out of version control (use `.env`)
-- [ ] Run backups daily and test restore procedures quarterly
-- [ ] Monitor `nginx_status` and application logs for anomalies
-- [ ] Keep Docker images updated (`docker compose pull && docker compose up -d`)
-- [ ] Review and prune old user sessions periodically
-
----
-
-## 12. Compliance Notes
-
-Millete is designed as a **self-hosted** personal finance application. While it is not certified for any specific regulatory framework, the following principles are applied:
-
-- **Data minimization:** Only store what is strictly necessary for the feature set
-- **Access control:** Users can only access their own data (anti-IDOR)
-- **Session transparency:** Users can view and revoke active sessions
-- **Account deletion:** Full account deactivation supported
-- *"Millete debe servirse tras HTTPS. Cloudflare Tunnel, un reverse proxy con TLS o similar. Los defaults de cookies asumen esto y son inseguros conscientemente solo si los cambias."*
-
----
-
-*For questions or clarifications, contact: contact@millete.online*
+If you suspect a security incident, restrict access to the affected deployment and preserve relevant logs without exposing secrets or personal data. Rotate affected credentials and revoke affected sessions as appropriate. Rebuild and deploy patched images rather than restarting containers that still use the old images. Check that the deployed version is running before restoring normal access.
