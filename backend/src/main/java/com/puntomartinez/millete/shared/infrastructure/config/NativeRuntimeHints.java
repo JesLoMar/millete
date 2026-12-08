@@ -29,6 +29,7 @@ import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
 import org.springframework.aot.hint.TypeReference;
 
+import java.awt.GraphicsEnvironment;
 import java.util.UUID;
 
 public class NativeRuntimeHints implements RuntimeHintsRegistrar {
@@ -57,6 +58,9 @@ public class NativeRuntimeHints implements RuntimeHintsRegistrar {
                 TypeReference.of("io.jsonwebtoken.impl.DefaultJwtBuilder"),
                 MemberCategory.INVOKE_PUBLIC_CONSTRUCTORS
         );
+
+        // AWT busca GraphicsEnvironment por JNI al inicializar PDFBox en Linux.
+        hints.jni().registerType(GraphicsEnvironment.class);
 
         hints.resources().registerPattern(
                 "org/apache/pdfbox/resources/afm/*.afm"
