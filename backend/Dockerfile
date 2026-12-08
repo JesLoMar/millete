@@ -20,6 +20,9 @@ FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:2ec98aa522c472deadfd2b7c5b39bca
 RUN set -efu; \
     apt-get update; \
     apt-get install -y curl; \
+    apt-get install -y --only-upgrade perl-base perl perl-modules-5.38 libperl5.38t64; \
+    perl_version="$(dpkg-query -W -f='${Version}' perl-base)"; \
+    dpkg --compare-versions "$perl_version" ge 5.38.2-3.2ubuntu0.4; \
     upgrade_source() { \
         source_package="$1"; \
         minimum="$2"; \
@@ -39,11 +42,11 @@ RUN set -efu; \
             fi; \
         done; \
     }; \
-    upgrade_source perl 5.38.2-3.2ubuntu0.4; \
     upgrade_source expat 2.6.1-2ubuntu0.8; \
     upgrade_source openssl 3.0.13-0ubuntu3.18; \
     upgrade_source cyrus-sasl2 2.1.28+dfsg1-5ubuntu3.2; \
     upgrade_source util-linux 2.39.3-9ubuntu6.7; \
+    set +f; \
     rm -rf /var/lib/apt/lists/*
 
 RUN groupadd -r millete -g 1001 && \
